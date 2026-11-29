@@ -1,6 +1,7 @@
 # Radio
 
-Status: phase 1 (server) is implemented; the apps are not. See "Implementation notes" at the
+Status: phases 1 to 3 are implemented: the server, and live mode in the apps (`takeout_native`;
+the Mac doesn't follow the schedule yet). See "Implementation notes" at the
 end for where the code differs from this text.
 
 Live radio from the library. A live station is a schedule of tracks, and tuning in means playing
@@ -345,8 +346,10 @@ current track, and could be skipped and shuffled. The web UI now has a live mode
 
 ### Radio page
 
-- **Live** tiles show what's on under the station name: "Artist – Title", and the show's name
-  while one is on ("Gary Numan Fridays"). **Streams** stay as they are.
+- **Live** tiles show what's on, as the apps do: the cover of the track on now (else the show's
+  or station's image), the station's name with the show's while one is on ("Post-Punk · Gary
+  Numan Fridays") and "Artist – Title" in place of the description. **Streams** stay as they
+  are.
 - The page renders the tiles; `player.js` fills the "on now" lines from one
   `/api/radio/schedule` call when the page is shown (`takeout:page`), and again when the
   earliest current track ends, while the page is open.
@@ -413,7 +416,8 @@ current track, and could be skipped and shuffled. The web UI now has a live mode
 ### Not included
 
 - A schedule view (what's on later today) or upcoming shows on the Radio page.
-- Live mode for Android TV, phones, Wear OS or Auto (phases 2 and 3).
+- Live mode in the apps, which `takeout_native` has (phone, Android TV, Wear OS, Android Auto,
+  Linux and tofm; the Mac plays the schedule as plain tracks).
 
 ### Testing
 

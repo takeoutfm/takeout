@@ -696,13 +696,54 @@
 	(data.Stations || []).forEach(st => {
 	    const x = (st.Tracks || []).find(x => Date.parse(x.Start) <= now && now < Date.parse(x.End));
 	    if (x) {
-		byID[st.ID] = x;
+		const show = (st.Shows || []).find(s => s.Name == x.Show);
+		byID[st.ID] = {track: x, show: show, image: st.Image};
 		soonest = Math.min(soonest, Date.parse(x.End));
 	    }
 	});
+	// As the apps: the cover of what's on, the station (and show) and "Artist – Title",
+	// in place of the station's own image and description.
 	lines.forEach(e => {
-	    const x = byID[e.getAttribute("data-radio-now")];
-	    e.textContent = x ? [x.Artist + " \u2013 " + x.Title, x.Show].filter(s => s).join(" \u00b7 ") : "";
+	    const on = byID[e.getAttribute("data-radio-now")];
+	    const tile = e.closest(".tile");
+	    const x = on ? on.track : null;
+	    e.textContent = x ? (x.Artist ? x.Artist + " \u2013 " + x.Title : x.Title) : "";
+	    if (!tile) {
+		return;
+	    }
+	    const title = tile.querySelector(".tile-title");
+	    const name = tile.getAttribute("data-name");
+	    if (title && name) {
+		title.textContent = x && x.Show ? name + " \u00b7 " + x.Show : name;
+	    }
+	    const desc = tile.querySelector(".tile-desc");
+	    if (desc) {
+		desc.hidden = !!x;
+	    }
+	    const cover = x ? (x.Image || (on.show && on.show.Image) || on.image || "") : (tile.getAttribute("data-image") || "");
+	    let img = tile.querySelector(":scope > img");
+	    const icon = tile.querySelector(":scope > .tile-icon");
+	    if (cover) {
+		if (!img) {
+		    img = document.createElement("img");
+		    img.alt = "";
+		    tile.insertBefore(img, tile.firstChild);
+		}
+		if (img.getAttribute("src") != cover) {
+		    img.src = cover;
+		}
+		img.hidden = false;
+		if (icon) {
+		    icon.hidden = true;
+		}
+	    } else {
+		if (img) {
+		    img.hidden = true;
+		}
+		if (icon) {
+		    icon.hidden = false;
+		}
+	    }
 	});
 	if (isFinite(soonest)) {
 	    radioTimer = setTimeout(showOnNow, Math.max(1000, soonest - now + 1000));
