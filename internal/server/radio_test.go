@@ -193,6 +193,31 @@ func TestApiRadioSchedule(t *testing.T) {
 		t.Errorf("missing station schedule: got %d", code)
 	}
 
+	// when shows air: none on Test FM; the all-day show on Show FM, from now
+	// to the horizon by default
+	code, none := radioStationShowsRequest(t, ctx, fmt.Sprint(station.ID), "")
+	if code != 200 || none.Name != "Test FM" || len(none.Shows) != 0 {
+		t.Errorf("Test FM shows %d %+v", code, none)
+	}
+	if d := none.End.Sub(none.Start); d < cfg.Radio.Horizon-time.Minute {
+		t.Errorf("default shows range %s", d)
+	}
+	code, aired := radioStationShowsRequest(t, ctx, fmt.Sprint(rv.Live[1].ID), "")
+	if code != 200 || len(aired.Shows) != 1 {
+		t.Fatalf("Show FM shows %d %+v", code, aired)
+	}
+	slot := aired.Shows[0]
+	if slot.Name != "All Day" || slot.Image != "all-day.png" || slot.Description != "Every day" ||
+		!slot.Start.Before(slot.End) || slot.End.Sub(slot.Start) < 12*time.Hour {
+		t.Errorf("slot %+v", slot)
+	}
+	if code, _ := radioStationShowsRequest(t, ctx, fmt.Sprint(rv.Stream[0].ID), ""); code != 404 {
+		t.Errorf("stream shows: got %d", code)
+	}
+	if code, _ := radioStationShowsRequest(t, ctx, fmt.Sprint(station.ID), "?start=now"); code != 400 {
+		t.Errorf("bad start: got %d", code)
+	}
+
 	// live tiles tune in; stream tiles play through the queue
 	page := radioPage(t, ctx)
 	for _, want := range []string{
@@ -224,6 +249,19 @@ func radioStationScheduleRequest(t *testing.T, ctx Context, id string) (int, vie
 	resp := w.Result()
 	body, _ := io.ReadAll(resp.Body)
 	var s view.RadioSchedule
+	json.Unmarshal(body, &s)
+	return resp.StatusCode, s
+}
+
+func radioStationShowsRequest(t *testing.T, ctx Context, id, query string) (int, view.RadioShows) {
+	r := httptest.NewRequest("GET", "https://takeout/api/radio/"+id+"/shows"+query, nil)
+	r.SetPathValue(ParamID, id)
+	r = withContext(r, ctx)
+	w := httptest.NewRecorder()
+	apiRadioStationShows(w, r)
+	resp := w.Result()
+	body, _ := io.ReadAll(resp.Body)
+	var s view.RadioShows
 	json.Unmarshal(body, &s)
 	return resp.StatusCode, s
 }

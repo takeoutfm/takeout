@@ -178,6 +178,25 @@ type RadioStation struct {
 	Shows  []RadioShow `json:",omitempty"` // the shows named by Tracks
 }
 
+// RadioShows is when shows air on one live station between Start and End.
+type RadioShows struct {
+	Time  int64 // server time in milliseconds
+	Start time.Time
+	End   time.Time
+	ID    uint
+	Name  string
+	Shows []RadioShowSlot
+}
+
+// RadioShowSlot is one airing of a show.
+type RadioShowSlot struct {
+	Name        string
+	Image       string `json:",omitempty"`
+	Description string `json:",omitempty"`
+	Start       time.Time
+	End         time.Time
+}
+
 // RadioShow is a regular show on a live station.
 type RadioShow struct {
 	Name        string

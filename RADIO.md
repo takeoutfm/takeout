@@ -251,6 +251,22 @@ Auto.
   the server was down, say), the request extends it before answering.
 
 ```
+GET /api/radio/{id}/shows[?start=<RFC3339>][&end=<RFC3339>]
+```
+
+When shows air on one live station, for the apps' "Coming up": `start` defaults to now and
+`end` to the horizon (24h), capped there; 404 for a stream or an unknown station. It reads only
+the schedule's show tracks, so it's cheap, and a show skipped for too little music isn't listed.
+Back-to-back tracks of a show are one airing, from its first track's start (a show starts a
+little late rather than cut a song) to its last track's end.
+
+```json
+{"Time": 1763240000000, "Start": "…", "End": "…", "ID": 41, "Name": "Post-Punk",
+ "Shows": [{"Name": "Gary Numan Fridays", "Image": "…", "Description": "…",
+            "Start": "…", "End": "…"}]}
+```
+
+```
 GET /api/radio/{id}/playlist[.xspf]
 ```
 

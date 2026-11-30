@@ -269,3 +269,28 @@ func checkShow(t *testing.T, h []RadioTrack, name string, start, end time.Time) 
 		t.Errorf("show ends %s, slot ends %s", h[last].End, end)
 	}
 }
+
+func TestShowSlots(t *testing.T) {
+	at := func(m int) time.Time { return time.Date(2026, 11, 27, 18, m, 0, 0, time.UTC) }
+	tracks := []RadioTrack{
+		{Show: "A", Start: at(0), End: at(4)},
+		{Show: "A", Start: at(4), End: at(9)},
+		{Show: "", Start: at(9), End: at(12)},
+		{Show: "B", Start: at(12), End: at(15)},
+		{Show: "A", Start: at(15), End: at(18)},
+		// the same show after a gap: another airing
+		{Show: "A", Start: at(30), End: at(33)},
+	}
+	got := showSlots(tracks)
+	want := []ShowSlot{
+		{"A", at(0), at(9)}, {"B", at(12), at(15)}, {"A", at(15), at(18)}, {"A", at(30), at(33)},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("%d: got %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}

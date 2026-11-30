@@ -105,6 +105,40 @@ func (r *Radio) StationSchedule(station string, start, end time.Time) []RadioTra
 	return list
 }
 
+// ShowSlot is one airing of a show: from its first track's start to its last
+// track's end.
+type ShowSlot struct {
+	Show  string
+	Start time.Time
+	End   time.Time
+}
+
+// StationShows returns the shows airing on a station in [start, end), in
+// order. It reads only the schedule's show tracks, not the music library.
+func (r *Radio) StationShows(station string, start, end time.Time) []ShowSlot {
+	var list []RadioTrack
+	r.db.Where("station = ? and show <> '' and start_at < ? and end_at > ?",
+		station, end.UTC(), start.UTC()).Order("start_at").Find(&list)
+	return showSlots(list)
+}
+
+// showSlots groups show tracks, in start order, into airings: tracks of the
+// same show back to back are one airing.
+func showSlots(tracks []RadioTrack) []ShowSlot {
+	var slots []ShowSlot
+	for _, t := range tracks {
+		if t.Show == "" {
+			continue
+		}
+		if n := len(slots); n > 0 && slots[n-1].Show == t.Show && !t.Start.After(slots[n-1].End) {
+			slots[n-1].End = t.End
+			continue
+		}
+		slots = append(slots, ShowSlot{Show: t.Show, Start: t.Start.UTC(), End: t.End.UTC()})
+	}
+	return slots
+}
+
 // history returns a station's scheduled tracks, in order.
 func (r *Radio) history(station string) []RadioTrack {
 	var list []RadioTrack

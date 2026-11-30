@@ -329,6 +329,7 @@ func Serve(c context.Context, config *config.Config) error {
 	mux.Handle("GET /api/radio/{id}", accessTokenAuthHandler(ctx, apiRadioStationGetPlaylist))
 	mux.Handle("GET /api/radio/{id}/playlist", accessTokenAuthHandler(ctx, apiRadioStationGetPlaylist))
 	mux.Handle("GET /api/radio/{id}/schedule", accessTokenAuthHandler(ctx, apiRadioStationSchedule))
+	mux.Handle("GET /api/radio/{id}/shows", accessTokenAuthHandler(ctx, apiRadioStationShows))
 	mux.Handle("GET /api/radio/{id}/playlist.xspf", accessTokenAuthHandler(ctx, apiRadioStationGetPlaylist))
 	mux.Handle("GET /api/releases/{id}", accessTokenAuthHandler(ctx, apiReleaseGet))
 	mux.Handle("GET /api/releases/{id}/playlist", accessTokenAuthHandler(ctx, apiReleaseGetPlaylist))

@@ -781,35 +781,68 @@ func apiRadioStationSchedule(w http.ResponseWriter, r *http.Request) {
 	radioSchedule(w, r, s.ID)
 }
 
-func radioSchedule(w http.ResponseWriter, r *http.Request, only uint) {
+// GET /api/radio/{id}/shows[?start=<RFC3339>][&end=<RFC3339>]
+//
+// When shows air on one live station; start defaults to now and end to the
+// horizon (24h), so apps can list what's coming up without the tracks.
+func apiRadioStationShows(w http.ResponseWriter, r *http.Request) {
 	ctx := contextValue(r)
+	s, err := ctx.FindStation(r.PathValue(ParamID))
+	if err != nil || s.Type != radio.TypeLive {
+		notFoundErr(w)
+		return
+	}
 	now := time.Now()
+	horizon := 24 * time.Hour
+	if rd := ctx.Radio(); rd != nil {
+		horizon = rd.Horizon()
+	}
+	start, end, ok := radioRange(w, r, now, horizon)
+	if !ok {
+		return
+	}
+	apiView(w, r, RadioShowsView(ctx, now, start, end, s))
+}
+
+// radioRange is a request's start (default now) and end (default start +
+// span), end capped at now + the horizon; false after a bad request.
+func radioRange(w http.ResponseWriter, r *http.Request, now time.Time, span time.Duration) (time.Time, time.Time, bool) {
 	start := now
 	if v := r.URL.Query().Get(QueryStart); v != "" {
 		t, err := time.Parse(time.RFC3339, v)
 		if err != nil {
 			badRequest(w, ErrInvalidParameter)
-			return
+			return start, start, false
 		}
 		start = t
 	}
-	end := start.Add(30 * time.Minute)
+	end := start.Add(span)
 	if v := r.URL.Query().Get(QueryEnd); v != "" {
 		t, err := time.Parse(time.RFC3339, v)
 		if err != nil {
 			badRequest(w, ErrInvalidParameter)
-			return
+			return start, start, false
 		}
 		end = t
 	}
 	if end.Before(start) {
 		badRequest(w, ErrInvalidParameter)
-		return
+		return start, start, false
 	}
-	if rd := ctx.Radio(); rd != nil {
+	if rd := contextValue(r).Radio(); rd != nil {
 		if limit := now.Add(rd.Horizon()); end.After(limit) {
 			end = limit
 		}
+	}
+	return start, end, true
+}
+
+func radioSchedule(w http.ResponseWriter, r *http.Request, only uint) {
+	ctx := contextValue(r)
+	now := time.Now()
+	start, end, ok := radioRange(w, r, now, 30*time.Minute)
+	if !ok {
+		return
 	}
 	apiView(w, r, RadioScheduleView(ctx, now, start, end, only))
 }

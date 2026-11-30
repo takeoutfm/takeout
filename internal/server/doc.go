@@ -334,6 +334,23 @@ import (
 //  200: description: live stations' scheduled tracks
 //  400: description: bad start or end
 
+// swagger:route GET /radio/{id}/shows RadioShows
+// parameters:
+//  + in: path
+//    name: id
+//    type: integer
+//    required: true
+//  + in: query
+//    name: start
+//    type: string
+//  + in: query
+//    name: end
+//    type: string
+// responses:
+//  200: description: when shows air on a live station
+//  400: description: bad start or end
+//  404: description: not a live station
+
 // ---------------------------------------------------------------------------
 
 // swagger:route GET /search Search

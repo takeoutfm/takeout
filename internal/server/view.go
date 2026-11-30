@@ -546,6 +546,29 @@ func RadioScheduleView(ctx Context, now, start, end time.Time, only uint) *Radio
 	return view
 }
 
+// RadioShowsView is when shows air on live station s between start and end,
+// from its schedule (so a show that's skipped for too little music isn't
+// listed), with each show's image and description from the config.
+func RadioShowsView(ctx Context, now, start, end time.Time, s model.Station) *RadioShows {
+	view := &RadioShows{Time: now.UnixMilli(), Start: start.UTC(), End: end.UTC(),
+		ID: s.ID, Name: s.Name, Shows: []RadioShowSlot{}}
+	r := ctx.Radio()
+	if r == nil || !start.Before(end) {
+		return view
+	}
+	if err := r.ExtendDue(now, radio.NewLibrary(ctx.Music())); err != nil {
+		log.Println(err)
+	}
+	for _, slot := range r.StationShows(s.Name, start, end) {
+		show := RadioShowSlot{Name: slot.Show, Start: slot.Start, End: slot.End}
+		if c, ok := r.Show(s.Name, slot.Show); ok {
+			show.Image, show.Description = c.Image, c.Description
+		}
+		view.Shows = append(view.Shows, show)
+	}
+	return view
+}
+
 // GuideView is what's on each channel between start and end.
 func GuideView(ctx Context, now, start, end time.Time) *Guide {
 	view := &Guide{Time: now.UnixMilli(), Start: start.UTC(), End: end.UTC()}
