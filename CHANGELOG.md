@@ -1,3 +1,13 @@
+## 0.32.2
+
+- GET /api/radio/{id}/shows[?start=&end=] lists each airing of a live
+  station's shows (name, image, description, start, end), default now to 24
+  hours ahead, from the schedule's show tracks; back-to-back tracks of a show
+  are one airing, and a skipped show isn't listed. A stream or unknown
+  station is 404
+- web UI: a live station's tile shows the track on now and its cover, as the
+  apps do
+
 ## 0.32.1
 
 - live radio: a Lineup entry's or show's Music can be a list of queries,
