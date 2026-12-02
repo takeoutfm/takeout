@@ -26,7 +26,7 @@ non-commercial use.
   their usual order, with how many shows played each; GET
   /api/artists/{id}/tour/playlist plays it
 - /music/setlists/{id} and /music/artists/{id}/tour work as playlist refs
-- GET /api/artists/{id} has HasSetlists. Setlist endpoints are 404 without
+- GET /api/index has HasSetlists; artists also need an ARID. Setlist endpoints are 404 without
   an API key or an artist MusicBrainz ID, and 502 when setlist.fm fails
 - setlist.fm is only asked when a setlist is viewed or played. Setlists are
   also kept in a new setlists table in the music database for the same 24h,

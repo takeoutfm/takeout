@@ -40,6 +40,7 @@ type Index struct {
 	HasPlaylists       bool
 	HasRecommendMovies bool
 	HasGuide           bool
+	HasSetlists        bool // setlist.fm is configured; artists also need an ARID
 	MovieGenres        []string
 }
 
@@ -104,8 +105,8 @@ type Artist struct {
 	Releases   []model.Release
 	Similar    []model.Artist
 	IsFavorite bool
-	// HasSetlists is true when the artist's setlists can be looked up.
-	HasSetlists bool
+	// HasSetlists is for the web UI; the API has HasSetlists in Index.
+	HasSetlists bool      `json:"-"`
 	Deep        TrackList `json:"-"`
 	Popular     TrackList `json:"-"`
 	Radio       TrackList `json:"-"`

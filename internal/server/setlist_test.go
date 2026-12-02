@@ -18,6 +18,7 @@
 package server
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -261,7 +262,7 @@ func TestSetlistsTemplate(t *testing.T) {
 	v := &setlistsPage{
 		Artist: artist,
 		Setlists: &Setlists{Artist: artist, Page: 2, Pages: 3, Total: 58,
-			URL: "https://www.setlist.fm/setlists/iron-maiden-3bd6803c.html",
+			URL:   "https://www.setlist.fm/setlists/iron-maiden-3bd6803c.html",
 			Shows: []Show{upcoming, showView(testSetlistTracks())}},
 		City:   "Tampa",
 		Search: true,
@@ -343,5 +344,32 @@ func TestPageLink(t *testing.T) {
 	r = httptest.NewRequest("GET", "/artists/1/setlists?p=2", nil)
 	if l := pageLink(r, 1); l != "/artists/1/setlists" {
 		t.Errorf("unexpected %s", l)
+	}
+}
+
+func TestHasSetlists(t *testing.T) {
+	// the test context has no api key
+	ctx := NewTestContext(t)
+	if IndexView(ctx).HasSetlists {
+		t.Error("expected no setlists in index without an api key")
+	}
+	artist := ArtistView(ctx, model.Artist{Name: "test artist", ARID: "abc"})
+	if artist.HasSetlists {
+		t.Error("expected no setlists for artist without an api key")
+	}
+	// the api has the flag in the index, not the artist
+	data, err := json.Marshal(artist)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "HasSetlists") {
+		t.Error("expected no HasSetlists in artist json")
+	}
+	data, err = json.Marshal(IndexView(ctx))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"HasSetlists":false`) {
+		t.Errorf("expected HasSetlists in index json, got %s", data)
 	}
 }

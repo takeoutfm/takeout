@@ -44,6 +44,7 @@ func IndexView(ctx Context) *Index {
 	view.HasPlaylists = ctx.Music().HasPlaylists(ctx.User())
 	view.HasRecommendMovies = ctx.Film().HasRecommendations()
 	view.HasGuide = ctx.Guide() != nil && ctx.Guide().HasGuide()
+	view.HasSetlists = ctx.Music().SetlistEnabled()
 	view.MovieGenres = ctx.Film().MovieGenres()
 	return view
 }
