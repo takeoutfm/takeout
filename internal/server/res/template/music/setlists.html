@@ -38,7 +38,7 @@
   {{ end }}
   {{ end }}
   <div class="links">
-    Setlists from <a target="_blank" rel="noopener" href="https://www.setlist.fm">setlist.fm</a>.
+    Source: {{ if and .Setlists .Setlists.URL }}<a target="_blank" rel="noopener" href="{{ .Setlists.URL }}">{{ .Artist.Name }} setlists on setlist.fm</a>{{ else }}<a target="_blank" rel="noopener" href="https://www.setlist.fm">setlist.fm</a>{{ end }}.
     Counts are songs in the library.
   </div>
 </div>

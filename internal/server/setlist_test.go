@@ -189,6 +189,14 @@ func TestSetlistView(t *testing.T) {
 	}
 }
 
+func TestStateCode(t *testing.T) {
+	for in, out := range map[string]string{"FL": "FL", "NSW": "NSW", "19": "", "E7": "", "": ""} {
+		if got := stateCode(in); got != out {
+			t.Errorf("stateCode(%q) = %q, want %q", in, got, out)
+		}
+	}
+}
+
 func TestSetlistPlaylist(t *testing.T) {
 	ctx := NewTestContext(t)
 	plist := SetlistPlaylist(ctx, testSetlistTracks(), "/api/setlists/23be88f3/playlist")
@@ -253,6 +261,7 @@ func TestSetlistsTemplate(t *testing.T) {
 	v := &setlistsPage{
 		Artist: artist,
 		Setlists: &Setlists{Artist: artist, Page: 2, Pages: 3, Total: 58,
+			URL: "https://www.setlist.fm/setlists/iron-maiden-3bd6803c.html",
 			Shows: []Show{upcoming, showView(testSetlistTracks())}},
 		City:   "Tampa",
 		Search: true,
@@ -263,10 +272,12 @@ func TestSetlistsTemplate(t *testing.T) {
 	expectContains(t, "setlists", body,
 		`href="/setlists/23be88f3"`, "Oct 27, 2022", "Amalie Arena",
 		"Tampa, FL, US", "Legacy of the Beast", "2 of 3", "No songs yet",
-		`value="Tampa"`, "Page 2 of 3", "Clear", "/artists/191/tour")
+		`value="Tampa"`, "Page 2 of 3", "Clear", "/artists/191/tour",
+		`href="https://www.setlist.fm/setlists/iron-maiden-3bd6803c.html"`, "Iron Maiden setlists on setlist.fm")
 
 	v = &setlistsPage{Artist: artist, Error: setlistUnavailable}
-	expectContains(t, "setlists error", renderPage(t, "setlists.html", v), setlistUnavailable)
+	expectContains(t, "setlists error", renderPage(t, "setlists.html", v), setlistUnavailable,
+		`href="https://www.setlist.fm"`)
 
 	v = &setlistsPage{Artist: artist, Setlists: &Setlists{Artist: artist}, Search: true}
 	expectContains(t, "setlists empty", renderPage(t, "setlists.html", v), "No shows found.")
@@ -280,7 +291,8 @@ func TestSetlistTemplate(t *testing.T) {
 	body := renderPage(t, "setlist.html", SetlistView(ctx, st))
 	expectContains(t, "setlist", body,
 		"<h1>Amalie Arena</h1>", "Thu, Oct 27, 2022", `data-list-ref="/music/setlists/23be88f3"`,
-		"2 of 3 songs in the library", "Encore", "Not in library", "Tape", "UFO cover")
+		"2 of 3 songs in the library", "Encore", "Not in library", "Tape", "UFO cover",
+		"Test Artist setlist on setlist.fm")
 	if !regexp.MustCompile(`<span class="num">3</span>`).MatchString(body) {
 		t.Error("expected encore song numbered 3")
 	}

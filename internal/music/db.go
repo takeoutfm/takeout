@@ -58,7 +58,7 @@ func (m *Music) openDB() (err error) {
 	}
 
 	m.db.AutoMigrate(&Artist{}, &ArtistBackground{}, &ArtistImage{}, &ArtistTag{}, &Media{}, &Playlist{},
-		&Popular{}, &Similar{}, &Release{}, &Track{})
+		&Popular{}, &Similar{}, &Release{}, &Setlist{}, &Track{})
 	return
 }
 

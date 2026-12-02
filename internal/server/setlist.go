@@ -25,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"takeoutfm.dev/takeout/internal/music"
 	"takeoutfm.dev/takeout/lib/client"
@@ -110,12 +111,24 @@ func showView(st music.SetlistTracks) Show {
 		Tour:       s.Tour.Name,
 		Venue:      s.Venue.Name,
 		City:       s.Venue.City.Name,
-		State:      s.Venue.City.StateCode,
+		State:      stateCode(s.Venue.City.StateCode),
 		Country:    s.Venue.City.Country.Code,
 		URL:        s.Url,
 		Songs:      st.Total(),
 		Matched:    st.Matched(),
 	}
+}
+
+// stateCode keeps state codes like FL or NSW. Outside a few countries
+// setlist.fm has region numbers, such as 19 for Kanagawa or E7 for
+// Auckland, which mean nothing to people, so those are left out.
+func stateCode(code string) string {
+	for _, r := range code {
+		if !unicode.IsLetter(r) {
+			return ""
+		}
+	}
+	return code
 }
 
 func setlistSongsView(songs []music.SetlistSong) []SetlistSong {
@@ -154,6 +167,9 @@ func SetlistsView(ctx Context, artist model.Artist, page setlist.SetlistPage) *S
 	}
 	for _, st := range ctx.Music().SetlistsTracks(page.Setlist) {
 		view.Shows = append(view.Shows, showView(st))
+		if view.URL == "" {
+			view.URL = st.Setlist.Artist.Url
+		}
 	}
 	return view
 }

@@ -120,6 +120,18 @@ type Media struct {
 	TrackCount int
 }
 
+// Setlist is a setlist.fm setlist cached for a short time, as the setlist.fm
+// terms allow, so opening a show or playing it again doesn't fetch it again.
+// Data is the setlist as setlist.fm returned it. Rows older than the cache
+// age are not used and are deleted.
+type Setlist struct {
+	gorm.Model
+	SLID      string    `gorm:"uniqueIndex:idx_setlists_sl_id"` // setlist.fm id
+	VersionID string    // setlist.fm versionId, which changes with each edit
+	Fetched   time.Time `gorm:"index:idx_setlists_fetched"` // when received from setlist.fm
+	Data      string
+}
+
 // Popular tracks for an artist from Last.fm.
 type Popular struct {
 	gorm.Model

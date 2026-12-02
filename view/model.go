@@ -146,9 +146,11 @@ type Show struct {
 	Matched    int
 }
 
-// Setlists is one page of an artist's shows, newest first.
+// Setlists is one page of an artist's shows, newest first. URL is the
+// artist's setlists on setlist.fm, for attribution.
 type Setlists struct {
 	Artist model.Artist
+	URL    string `json:",omitempty"`
 	Page   int
 	Pages  int
 	Total  int

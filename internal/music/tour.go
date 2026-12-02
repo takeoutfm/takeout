@@ -84,6 +84,7 @@ func (m *Music) recentTourShows(arid string) ([]setlist.Setlist, error) {
 		if err != nil {
 			return nil, err
 		}
+		m.cacheSetlists(result.Setlist)
 		for _, s := range result.Setlist {
 			if len(performedSongs(s)) == 0 {
 				// upcoming, or nobody has added the songs yet

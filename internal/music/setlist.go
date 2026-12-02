@@ -103,7 +103,11 @@ func (m *Music) ArtistSetlists(a Artist, page int) (setlist.SetlistPage, error) 
 	if a.ARID == "" {
 		return setlist.SetlistPage{}, ErrArtistNoMBID
 	}
-	return m.setlist.ArtistSetlists(a.ARID, page)
+	result, err := m.setlist.ArtistSetlists(a.ARID, page)
+	if err == nil {
+		m.cacheSetlists(result.Setlist)
+	}
+	return result, err
 }
 
 // SearchArtistSetlists returns one page of an artist's setlists that match
@@ -113,12 +117,25 @@ func (m *Music) SearchArtistSetlists(a Artist, q setlist.Query, page int) (setli
 		return setlist.SetlistPage{}, ErrArtistNoMBID
 	}
 	q.ArtistMbid = a.ARID
-	return m.setlist.Search(q, page)
+	result, err := m.setlist.Search(q, page)
+	if err == nil {
+		m.cacheSetlists(result.Setlist)
+	}
+	return result, err
 }
 
-// Setlist returns a setlist by its setlist.fm id.
+// Setlist returns a setlist by its setlist.fm id. A setlist received
+// within the cache age, such as from a page of shows, is used without
+// asking setlist.fm.
 func (m *Music) Setlist(id string) (setlist.Setlist, error) {
-	return m.setlist.Setlist(id)
+	if s, ok := m.cachedSetlist(id); ok {
+		return s, nil
+	}
+	s, err := m.setlist.Setlist(id)
+	if err == nil {
+		m.cacheSetlists([]setlist.Setlist{s})
+	}
+	return s, err
 }
 
 // SetlistTracks matches each song in the setlist to tracks in the library.
