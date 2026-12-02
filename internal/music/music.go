@@ -36,6 +36,7 @@ import (
 	"takeoutfm.dev/takeout/lib/listenbrainz"
 	"takeoutfm.dev/takeout/lib/musicbrainz"
 	"takeoutfm.dev/takeout/lib/search"
+	"takeoutfm.dev/takeout/lib/setlist"
 	. "takeoutfm.dev/takeout/model"
 )
 
@@ -54,6 +55,7 @@ type Music struct {
 	fanart  *fanart.Fanart
 	mbz     *musicbrainz.MusicBrainz
 	lbz     *listenbrainz.ListenBrainz
+	setlist *setlist.Client
 }
 
 func NewMusic(config *config.Config) *Music {
@@ -64,6 +66,8 @@ func NewMusic(config *config.Config) *Music {
 		lastfm: lastfm.NewLastfm(config.LastFM, client),
 		mbz:    musicbrainz.NewMusicBrainz(client),
 		lbz:    listenbrainz.NewListenBrainz(config.ListenBrainz, client),
+		setlist: setlist.NewClient(config.Setlist.Config,
+			config.NewGetterWith(config.Setlist.Client)),
 	}
 }
 

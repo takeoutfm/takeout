@@ -419,6 +419,11 @@ type TMDBAPIConfig struct {
 	SeriesTemplate Template
 }
 
+type SetlistConfig struct {
+	setlist.Config `mapstructure:",squash"`
+	Client         client.Config
+}
+
 type TOTPConfig struct {
 	Issuer string
 }
@@ -467,7 +472,7 @@ type Config struct {
 	Music        MusicConfig
 	TMDB         TMDBAPIConfig
 	Search       search.Config
-	Setlist      setlist.Config
+	Setlist      SetlistConfig
 	Server       ServerConfig
 	Film         FilmConfig
 	TV           TVConfig
@@ -599,6 +604,7 @@ func configDefaults(v *viper.Viper) {
 	v.SetDefault("LastFM.Secret", "")
 
 	v.SetDefault("Setlist.ApiKey", "")
+	v.SetDefault("Setlist.Client.MaxAge", "24h") // recent shows change daily
 
 	v.SetDefault("ListenBrainz.Token", "")
 
