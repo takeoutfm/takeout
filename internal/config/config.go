@@ -47,6 +47,7 @@ import (
 	"takeoutfm.dev/takeout/lib/listenbrainz"
 	"takeoutfm.dev/takeout/lib/log"
 	"takeoutfm.dev/takeout/lib/search"
+	"takeoutfm.dev/takeout/lib/setlist"
 	"takeoutfm.dev/takeout/lib/systemd"
 	"takeoutfm.dev/takeout/lib/tmdb"
 
@@ -418,10 +419,6 @@ type TMDBAPIConfig struct {
 	SeriesTemplate Template
 }
 
-type SetlistAPIConfig struct {
-	ApiKey string
-}
-
 type TOTPConfig struct {
 	Issuer string
 }
@@ -470,6 +467,7 @@ type Config struct {
 	Music        MusicConfig
 	TMDB         TMDBAPIConfig
 	Search       search.Config
+	Setlist      setlist.Config
 	Server       ServerConfig
 	Film         FilmConfig
 	TV           TVConfig
@@ -599,6 +597,8 @@ func configDefaults(v *viper.Viper) {
 
 	v.SetDefault("LastFM.Key", "")
 	v.SetDefault("LastFM.Secret", "")
+
+	v.SetDefault("Setlist.ApiKey", "")
 
 	v.SetDefault("ListenBrainz.Token", "")
 

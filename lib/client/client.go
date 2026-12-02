@@ -50,6 +50,17 @@ var (
 	ErrSchemeNotSupported = errors.New("scheme not supported")
 )
 
+// StatusError is returned for a response that isn't 200 OK, so callers can
+// tell a 404 apart from other failures with errors.As.
+type StatusError struct {
+	Code int
+	URL  string
+}
+
+func (e *StatusError) Error() string {
+	return fmt.Sprintf("http error %d: %s", e.Code, e.URL)
+}
+
 type RateLimiter interface {
 	RateLimit(host string)
 }
@@ -205,8 +216,7 @@ func (c *client) doGet(headers map[string]string, urlStr string) (*http.Response
 	}
 
 	if resp.StatusCode != 200 {
-		return resp, errors.New(fmt.Sprintf("http error %d: %s",
-			resp.StatusCode, url.String()))
+		return resp, &StatusError{Code: resp.StatusCode, URL: url.String()}
 	}
 
 	return resp, err
