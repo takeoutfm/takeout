@@ -1,3 +1,46 @@
+## 0.33.0
+
+Setlists: concert setlists from setlist.fm matched to your library, to play
+the songs a band is playing on tour before a show, or the show you went to
+after. Requires a setlist.fm API key, which setlist.fm gives out free for
+non-commercial use.
+
+- config: Setlist.ApiKey in a media collection's config turns setlists on,
+  for artists with a MusicBrainz ID. Setlist.Client.MaxAge (24h) is how long
+  setlist.fm responses and setlists are kept, and Setlist.BaseURL changes
+  where the API is
+- setlist songs are matched to the artist's tracks by title, ignoring case,
+  punctuation and version details like "(Live)" or "- 2015 Remaster", and
+  preferring the earliest release. Covers try the band's recording first,
+  then the original artist's, and medleys match part by part. Tape, such as
+  intro music, is listed but not played
+- GET /api/artists/{id}/setlists lists an artist's shows, newest first, 20
+  per page (?p=), with how many of each show's songs are in the library;
+  ?date= (YYYY-MM-DD), year, city, state, country, venue or tour searches
+  instead. Upcoming shows have no songs yet
+- GET /api/setlists/{id}, by setlist.fm's ID, has a show's songs in order,
+  numbered as setlist.fm does, with encores, covers and their library
+  tracks; GET /api/setlists/{id}/playlist plays it
+- GET /api/artists/{id}/tour is the typical setlist of the artist's current
+  tour: songs played at half or more of the most recent shows, up to 20, in
+  their usual order, with how many shows played each; GET
+  /api/artists/{id}/tour/playlist plays it
+- /music/setlists/{id} and /music/artists/{id}/tour work as playlist refs
+- GET /api/artists/{id} has HasSetlists. Setlist endpoints are 404 without
+  an API key or an artist MusicBrainz ID, and 502 when setlist.fm fails
+- setlist.fm is only asked when a setlist is viewed or played. Setlists are
+  also kept in a new setlists table in the music database for the same 24h,
+  so opening a show from its list doesn't fetch it again; setlist.fm's terms
+  allow caching only for short periods
+- web UI: a Setlists button on the artist page opens the artist's shows,
+  with a search form; a show's page lists its songs, greying out tape and
+  songs not in the library; and a Tour Setlist page has the typical
+  setlist. Each credits setlist.fm with a link to its source
+- web UI: the artist banner keeps the top of the image when cropped, so
+  faces aren't cut off
+- tools/cmd/setlistfm is a fake setlist.fm that serves saved results, for
+  trying setlists without an API key
+
 ## 0.32.2
 
 - GET /api/radio/{id}/shows[?start=&end=] lists each airing of a live
