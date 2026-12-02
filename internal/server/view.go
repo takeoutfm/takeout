@@ -81,6 +81,7 @@ func ArtistView(ctx Context, artist model.Artist) *Artist {
 	view.Image = m.ArtistImage(artist)
 	view.Background = m.ArtistBackground(artist)
 	view.IsFavorite = ctx.Favorite().IsFavoriteArtist(ctx, artist)
+	view.HasSetlists = artist.ARID != "" && m.SetlistEnabled()
 	view.Popular = TrackList{
 		Title: fmt.Sprintf("%s \u2013 Popular", artist.Name),
 		Tracks: func() []model.Track {

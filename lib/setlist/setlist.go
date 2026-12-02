@@ -26,14 +26,16 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"takeoutfm.dev/takeout/lib/client"
 )
 
 const (
-	baseURL    = "https://api.setlist.fm/rest/1.0"
-	dateFormat = "02-01-2006"
+	// DefaultBaseURL is used when Config.BaseURL is empty.
+	DefaultBaseURL = "https://api.setlist.fm/rest/1.0"
+	dateFormat     = "02-01-2006"
 )
 
 var (
@@ -42,6 +44,8 @@ var (
 
 type Config struct {
 	ApiKey string
+	// BaseURL overrides the API location, such as for a local test server.
+	BaseURL string
 }
 
 type Client struct {
@@ -54,6 +58,13 @@ func NewClient(config Config, client client.Getter) *Client {
 		config: config,
 		client: client,
 	}
+}
+
+func (s *Client) baseURL() string {
+	if s.config.BaseURL != "" {
+		return strings.TrimSuffix(s.config.BaseURL, "/")
+	}
+	return DefaultBaseURL
 }
 
 // Enabled is true when an API key is configured.
@@ -208,7 +219,7 @@ func (q Query) values() url.Values {
 func (s *Client) ArtistSetlists(mbid string, page int) (SetlistPage, error) {
 	v := url.Values{}
 	v.Set("p", strconv.Itoa(max(page, 1)))
-	return s.fetchPage(baseURL + "/artist/" + url.PathEscape(mbid) + "/setlists?" + v.Encode())
+	return s.fetchPage(s.baseURL() + "/artist/" + url.PathEscape(mbid) + "/setlists?" + v.Encode())
 }
 
 // Search returns one page of setlists matching the query. Pages start at 1.
@@ -216,7 +227,7 @@ func (s *Client) ArtistSetlists(mbid string, page int) (SetlistPage, error) {
 func (s *Client) Search(q Query, page int) (SetlistPage, error) {
 	v := q.values()
 	v.Set("p", strconv.Itoa(max(page, 1)))
-	return s.fetchPage(baseURL + "/search/setlists?" + v.Encode())
+	return s.fetchPage(s.baseURL() + "/search/setlists?" + v.Encode())
 }
 
 // SearchAll returns setlists matching the query from up to maxPages pages.
@@ -243,7 +254,7 @@ func (s *Client) ArtistYear(mbid string, year int, maxPages int) ([]Setlist, err
 // Setlist returns the current version of a setlist by its id.
 func (s *Client) Setlist(id string) (Setlist, error) {
 	var result Setlist
-	err := s.get(baseURL+"/setlist/"+url.PathEscape(id), &result)
+	err := s.get(s.baseURL()+"/setlist/"+url.PathEscape(id), &result)
 	return result, err
 }
 

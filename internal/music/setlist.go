@@ -39,6 +39,7 @@ type SetlistSong struct {
 	Tape   bool   // recorded music played at the show, such as an intro
 	Cover  string // original artist when the song is a cover
 	Encore int    // 0 for a main set, otherwise the encore number
+	Plays  int    // for a tour setlist, the number of shows that played it
 	Tracks []Track
 }
 
@@ -47,8 +48,11 @@ func (s SetlistSong) Matched() bool {
 }
 
 // SetlistTracks is a setlist with its songs matched to library tracks.
+// Artist is the library artist who performed, or empty when the artist isn't
+// in the library.
 type SetlistTracks struct {
 	Setlist setlist.Setlist
+	Artist  Artist
 	Songs   []SetlistSong
 }
 
@@ -119,10 +123,38 @@ func (m *Music) Setlist(id string) (setlist.Setlist, error) {
 
 // SetlistTracks matches each song in the setlist to tracks in the library.
 func (m *Music) SetlistTracks(s setlist.Setlist) SetlistTracks {
-	matcher := newSetlistMatcher(m)
-	performer := matcher.artist(s.Artist)
+	return newSetlistMatcher(m).match(s)
+}
 
-	result := SetlistTracks{Setlist: s}
+// SetlistsTracks matches several setlists, such as a page of shows, loading
+// each artist's tracks only once.
+func (m *Music) SetlistsTracks(list []setlist.Setlist) []SetlistTracks {
+	matcher := newSetlistMatcher(m)
+	result := make([]SetlistTracks, len(list))
+	for i := range list {
+		result[i] = matcher.match(list[i])
+	}
+	return result
+}
+
+// setlistMatcher builds title indexes for each artist in a setlist once.
+type setlistMatcher struct {
+	m       *Music
+	artists map[string]Artist
+	indexes map[string]*titleIndex
+}
+
+func newSetlistMatcher(m *Music) *setlistMatcher {
+	return &setlistMatcher{
+		m:       m,
+		artists: make(map[string]Artist),
+		indexes: make(map[string]*titleIndex),
+	}
+}
+
+func (sm *setlistMatcher) match(s setlist.Setlist) SetlistTracks {
+	performer := sm.artist(s.Artist)
+	result := SetlistTracks{Setlist: s, Artist: sm.libraryArtist(s.Artist)}
 	for _, set := range s.Sets.Set {
 		for _, song := range set.Songs {
 			ss := SetlistSong{
@@ -135,23 +167,13 @@ func (m *Music) SetlistTracks(s setlist.Setlist) SetlistTracks {
 			indexes := []*titleIndex{performer}
 			if song.Cover != nil {
 				ss.Cover = song.Cover.Name
-				indexes = append(indexes, matcher.artist(*song.Cover))
+				indexes = append(indexes, sm.artist(*song.Cover))
 			}
 			ss.Tracks = matchSong(song.Name, indexes)
 			result.Songs = append(result.Songs, ss)
 		}
 	}
 	return result
-}
-
-// setlistMatcher builds title indexes for each artist in a setlist once.
-type setlistMatcher struct {
-	m       *Music
-	indexes map[string]*titleIndex
-}
-
-func newSetlistMatcher(m *Music) *setlistMatcher {
-	return &setlistMatcher{m: m, indexes: make(map[string]*titleIndex)}
 }
 
 // artist returns the title index for a setlist.fm artist, finding the library
@@ -163,28 +185,33 @@ func (sm *setlistMatcher) artist(a setlist.Artist) *titleIndex {
 		return idx
 	}
 	var tracks []Track
-	if name := sm.libraryArtist(a); name != "" {
-		tracks = sm.m.artistTracks(name)
+	if artist := sm.libraryArtist(a); artist.Name != "" {
+		tracks = sm.m.artistTracks(artist.Name)
 	}
 	idx := newTitleIndex(tracks)
 	sm.indexes[key] = idx
 	return idx
 }
 
-func (sm *setlistMatcher) libraryArtist(a setlist.Artist) string {
+func (sm *setlistMatcher) libraryArtist(a setlist.Artist) Artist {
+	key := a.Mbid + "/" + a.Name
+	if artist, ok := sm.artists[key]; ok {
+		return artist
+	}
+	var artist Artist
 	if a.Mbid != "" {
 		artists := sm.m.artistsByMBID([]string{a.Mbid})
 		if len(artists) > 0 {
-			return artists[0].Name
+			artist = artists[0]
 		}
 	}
-	if a.Name != "" {
-		artist, err := sm.m.Artist(a.Name)
-		if err == nil {
-			return artist.Name
+	if artist.Name == "" && a.Name != "" {
+		if found, err := sm.m.Artist(a.Name); err == nil {
+			artist = found
 		}
 	}
-	return ""
+	sm.artists[key] = artist
+	return artist
 }
 
 // matchSong finds tracks for a song name using each index in order. A name

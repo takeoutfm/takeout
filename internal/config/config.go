@@ -604,6 +604,7 @@ func configDefaults(v *viper.Viper) {
 	v.SetDefault("LastFM.Secret", "")
 
 	v.SetDefault("Setlist.ApiKey", "")
+	v.SetDefault("Setlist.BaseURL", setlist.DefaultBaseURL)
 	v.SetDefault("Setlist.Client.MaxAge", "24h") // recent shows change daily
 
 	v.SetDefault("ListenBrainz.Token", "")

@@ -1,0 +1,44 @@
+<div>
+  <h1>{{ .Artist.Name }}: Setlists</h1>
+  <div class="actions">
+    <a class="button" href="/artists/{{ .Artist.ID }}/tour">Tour Setlist</a>
+    <a class="button" href="{{.Artist|link}}">{{ .Artist.Name }}</a>
+  </div>
+  <form class="setlist-search" action="/artists/{{ .Artist.ID }}/setlists" method="get">
+    <input name="city" placeholder="City" value="{{ .City }}" aria-label="City">
+    <input name="venue" placeholder="Venue" value="{{ .Venue }}" aria-label="Venue">
+    <input name="year" placeholder="Year" value="{{ .Year }}" inputmode="numeric" size="6" aria-label="Year">
+    <input name="date" type="date" value="{{ .Date }}" aria-label="Date">
+    <button type="submit">Search</button>
+    {{ if .Search }}<a href="/artists/{{ .Artist.ID }}/setlists">Clear</a>{{ end }}
+  </form>
+  {{ if .Error }}
+  <p class="empty">{{ .Error }}</p>
+  {{ else }}
+  <div class="show-list">
+    {{ range .Setlists.Shows }}
+    <a class="row show" href="/setlists/{{ .ID }}">
+      <span class="date">{{ .Date.Format "Jan 2, 2006" }}</span>
+      <div class="text">
+        <div class="name">{{ .Venue }}</div>
+        <div class="detail">{{ .City }}{{ if .State }}, {{ .State }}{{ end }}{{ if .Country }}, {{ .Country }}{{ end }}{{ if .Tour }} &middot; {{ .Tour }}{{ end }}</div>
+      </div>
+      <span class="count">{{ if .Songs }}{{ .Matched }} of {{ .Songs }}{{ else }}No songs yet{{ end }}</span>
+    </a>
+    {{ else }}
+    <p class="empty">{{ if $.Search }}No shows found.{{ else }}No shows yet.{{ end }}</p>
+    {{ end }}
+  </div>
+  {{ if or .Newer .Older }}
+  <div class="pager">
+    {{ if .Newer }}<a href="{{ .Newer }}">&larr; Newer</a>{{ end }}
+    <span class="muted">Page {{ .Setlists.Page }} of {{ .Setlists.Pages }}</span>
+    {{ if .Older }}<a href="{{ .Older }}">Older &rarr;</a>{{ end }}
+  </div>
+  {{ end }}
+  {{ end }}
+  <div class="links">
+    Setlists from <a target="_blank" rel="noopener" href="https://www.setlist.fm">setlist.fm</a>.
+    Counts are songs in the library.
+  </div>
+</div>

@@ -160,3 +160,41 @@
 </div>
 {{ end }}
 {{ end }}
+
+{{/* setlist songs in the order played, for setlist.html and tour.html. The
+   list (data-list-ref) is the setlist's playlist, which has the matched
+   tracks without tape, so only those rows are data-track. A medley can have
+   several tracks. */}}
+{{ define "setlist-songs" }}
+{{ $encore := 0 }}
+{{ range . }}
+{{ if ne .Encore $encore }}{{ $encore = .Encore }}
+<li class="set-head">Encore{{ if gt .Encore 1 }} {{ .Encore }}{{ end }}</li>
+{{ end }}
+{{ $song := . }}
+{{ if and .Tracks (not .Tape) }}
+{{ range $i, $t := .Tracks }}
+<li class="track" data-track data-playlist="add-ref" data-ref="{{.|ref}}">
+  <span class="num">{{ if eq $i 0 }}{{ $song.Num }}{{ end }}</span>
+  <img class="thumb" src="{{.|cover}}" alt="" loading="lazy">
+  <div class="text">
+    <div class="title">{{ .Title }}</div>
+    <div class="sub">{{ .ReleaseTitle }}{{ template "setlist-song-detail" $song }}</div>
+  </div>
+  {{ template "add-button" . }}
+</li>
+{{ end }}
+{{ else }}
+<li class="track static missing">
+  <span class="num">{{ if .Num }}{{ .Num }}{{ end }}</span>
+  <span class="thumb"></span>
+  <div class="text">
+    <div class="title">{{ .Name }}</div>
+    <div class="sub">{{ if .Tape }}Tape{{ else }}Not in library{{ end }}{{ template "setlist-song-detail" . }}</div>
+  </div>
+</li>
+{{ end }}
+{{ end }}
+{{ end }}
+
+{{ define "setlist-song-detail" }}{{ if .Cover }} &middot; {{ .Cover }} cover{{ end }}{{ if .Info }} &middot; {{ .Info }}{{ end }}{{ if .Plays }} &middot; {{ .Plays }} {{ if eq .Plays 1 }}show{{ else }}shows{{ end }}{{ end }}{{ end }}

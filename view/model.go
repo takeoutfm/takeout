@@ -104,12 +104,14 @@ type Artist struct {
 	Releases   []model.Release
 	Similar    []model.Artist
 	IsFavorite bool
-	Deep       TrackList `json:"-"`
-	Popular    TrackList `json:"-"`
-	Radio      TrackList `json:"-"`
-	Shuffle    TrackList `json:"-"`
-	Singles    TrackList `json:"-"`
-	Tracks     TrackList `json:"-"`
+	// HasSetlists is true when the artist's setlists can be looked up.
+	HasSetlists bool
+	Deep        TrackList `json:"-"`
+	Popular     TrackList `json:"-"`
+	Radio       TrackList `json:"-"`
+	Shuffle     TrackList `json:"-"`
+	Singles     TrackList `json:"-"`
+	Tracks      TrackList `json:"-"`
 }
 
 type Popular struct {
@@ -125,6 +127,72 @@ type Singles struct {
 type WantList struct {
 	Artist   model.Artist
 	Releases []model.Release
+}
+
+// Show is a concert with a setlist from setlist.fm. Songs is the number of
+// songs performed, not counting tape, and Matched is how many of them are in
+// the library. Upcoming shows have no songs yet.
+type Show struct {
+	ID         string
+	ArtistName string // as setlist.fm names the artist
+	Date       time.Time
+	Tour       string `json:",omitempty"`
+	Venue      string
+	City       string
+	State      string `json:",omitempty"`
+	Country    string
+	URL        string
+	Songs      int
+	Matched    int
+}
+
+// Setlists is one page of an artist's shows, newest first.
+type Setlists struct {
+	Artist model.Artist
+	Page   int
+	Pages  int
+	Total  int
+	Shows  []Show
+}
+
+// SetlistSong is a song from a setlist with its library tracks. A medley can
+// have several tracks, and a song not in the library has none.
+type SetlistSong struct {
+	Num    int `json:",omitempty"` // position in the show; tape has none
+	Name   string
+	Info   string `json:",omitempty"`
+	Tape   bool   `json:",omitempty"`
+	Cover  string `json:",omitempty"`
+	Encore int    `json:",omitempty"`
+	Plays  int    `json:",omitempty"`
+	Tracks []model.Track
+}
+
+// Setlist is the songs played at one show. Artist is the library artist and
+// is empty when the artist isn't in the library.
+type Setlist struct {
+	Artist     model.Artist
+	Image      string `json:",omitempty"`
+	Background string `json:",omitempty"`
+	Show       Show
+	Info       string `json:",omitempty"`
+	Songs      []SetlistSong
+}
+
+// TourSetlist is the typical setlist of an artist's current tour. Each song's
+// Plays is how many of the Shows played it.
+type TourSetlist struct {
+	Artist     model.Artist
+	Image      string `json:",omitempty"`
+	Background string `json:",omitempty"`
+	Tour       string `json:",omitempty"`
+	Shows      int
+	First      time.Time
+	Last       time.Time
+	URL        string
+	Songs      []SetlistSong
+	Total      int
+	Matched    int
 }
 
 type Release struct {

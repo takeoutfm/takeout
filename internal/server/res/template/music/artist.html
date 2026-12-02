@@ -25,6 +25,10 @@
       <span class="label">{{ if .IsFavorite }}Unfavorite{{ else }}Favorite{{ end }}</span>
     </a>
     {{ end }}
+    {{ if .HasSetlists }}
+    <a class="button" href="/artists/{{ .Artist.ID }}/setlists">
+      <svg class="icon" aria-hidden="true"><use href="#i-setlists"></use></svg>Setlists</a>
+    {{ end }}
   </div>
 
   {{ $popular := call .Popular.Tracks }}

@@ -146,6 +146,9 @@ func resolveArtistRef(ctx Context, id, res string, entries []spiff.Entry) ([]spi
 	if err != nil {
 		return entries, err
 	}
+	if res == ResTour {
+		return resolveArtistTourRef(ctx, artist, entries)
+	}
 	v := ArtistView(ctx, artist)
 	tracks := resolveArtistTrackList(v, res)
 	entries = addTrackEntries(ctx, tracks.Tracks(), entries)
@@ -615,6 +618,15 @@ func Resolve(ctx Context, plist *spiff.Playlist) (err error) {
 		matches := artistsRegexp.FindStringSubmatch(pathRef)
 		if matches != nil {
 			entries, err = resolveArtistRef(ctx, matches[1], matches[2], entries)
+			if err != nil {
+				return err
+			}
+			continue
+		}
+
+		matches = setlistsRegexp.FindStringSubmatch(pathRef)
+		if matches != nil {
+			entries, err = resolveSetlistRef(ctx, matches[1], entries)
 			if err != nil {
 				return err
 			}

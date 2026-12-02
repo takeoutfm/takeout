@@ -734,6 +734,10 @@ func apiArtistGetResource(w http.ResponseWriter, r *http.Request) {
 			apiArtistGetPlaylist(w, r)
 		case "wantlist":
 			apiView(w, r, WantListView(ctx, artist))
+		case ResSetlists:
+			apiArtistSetlists(w, r, artist)
+		case ResTour:
+			apiArtistTour(w, r, artist)
 		default:
 			notFoundErr(w)
 		}
@@ -747,6 +751,8 @@ func apiArtistGetPlaylist(w http.ResponseWriter, r *http.Request) {
 	artist, err := ctx.FindArtist(id)
 	if err != nil {
 		notFoundErr(w)
+	} else if res == ResTour {
+		apiArtistTourPlaylist(w, r, artist)
 	} else {
 		// /api/artists/:id/:res/playlist -> /music/artists/:id/:res
 		nref := fmt.Sprintf("/music/artists/%s/%s", id, res)

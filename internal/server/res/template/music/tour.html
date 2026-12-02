@@ -1,0 +1,35 @@
+<div>
+  {{ with .Tour }}{{ if .Background }}<img class="banner" src="{{ .Background }}" alt="">{{ end }}{{ end }}
+  <h1>{{ .Artist.Name }}: {{ if and .Tour .Tour.Tour }}{{ .Tour.Tour }}{{ else }}Tour Setlist{{ end }}</h1>
+  {{ with .Tour }}
+  <div class="muted">
+    Typical setlist from {{ .Shows }} {{ if eq .Shows 1 }}show{{ else }}shows{{ end }},
+    {{ $first := .First.Format "Jan 2, 2006" }}{{ $last := .Last.Format "Jan 2, 2006" }}
+    {{ $first }}{{ if ne $first $last }} &ndash; {{ $last }}{{ end }}.
+    Songs played at half or more of them, in their usual order.
+  </div>
+  {{ end }}
+  <div class="actions">
+    {{ if and .Tour .Tour.Matched }}
+    <a class="button" href="#" data-playlist="add-ref" data-ref='{{ref .Artist "tour"}}'>
+      <img src="/static/play_arrow-white-24dp.svg" alt="">Play
+    </a>
+    {{ end }}
+    <a class="button" href="/artists/{{ .Artist.ID }}/setlists">
+      <svg class="icon" aria-hidden="true"><use href="#i-setlists"></use></svg>Setlists</a>
+    <a class="button" href="{{.Artist|link}}">{{ .Artist.Name }}</a>
+  </div>
+  {{ if .Error }}
+  <p class="empty">{{ .Error }}</p>
+  {{ else if not .Tour }}
+  <p class="empty">No recent shows with setlists.</p>
+  {{ else }}
+  <p class="muted small">{{ .Tour.Matched }} of {{ .Tour.Total }} songs in the library</p>
+  <ol class="tracks setlist" data-list-ref='{{ref .Artist "tour"}}'>
+    {{ template "setlist-songs" .Tour.Songs }}
+  </ol>
+  {{ end }}
+  <div class="links">
+    Setlists from <a target="_blank" rel="noopener" href="https://www.setlist.fm">setlist.fm</a>.
+  </div>
+</div>

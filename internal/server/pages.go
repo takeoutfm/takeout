@@ -118,6 +118,9 @@ var pages = map[string]page{
 		}
 		return WantListView(ctx, artist), artist.Name, nil
 	}},
+	"GET /artists/{id}/setlists": {"setlists.html", "artists", setlistsPageView},
+	"GET /artists/{id}/tour":     {"tour.html", "artists", tourPageView},
+	"GET /setlists/{id}":         {"setlist.html", "artists", setlistPageView},
 	"GET /releases/{id}": {"release.html", "artists", func(ctx Context, r *http.Request) (any, string, error) {
 		id, err := pathID(r)
 		if err != nil {
