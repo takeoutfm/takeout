@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -46,7 +47,12 @@ const (
 
 var (
 	// /music/setlists/{id}
-	setlistsRegexp = regexp.MustCompile(`^/music/setlists/([0-9a-zA-Z]+)$`)
+	setlistsRegexp = regexp.MustCompile(`^/music/setlists/([0-9a-f]+)$`)
+
+	// errSetlistNotInLibrary is a setlist by an artist who isn't in the
+	// library. Those aren't shown, so the server can't be used to browse
+	// setlist.fm.
+	errSetlistNotInLibrary = errors.New("setlist artist not in library")
 )
 
 // setlistErr reports a setlist failure. Anything that means there's nothing
@@ -65,41 +71,98 @@ func setlistErr(w http.ResponseWriter, err error) {
 func isSetlistNotFound(err error) bool {
 	var statusErr *client.StatusError
 	return errors.Is(err, setlist.ErrNoApiKey) ||
+		errors.Is(err, setlist.ErrInvalidID) ||
+		errors.Is(err, errSetlistNotInLibrary) ||
 		errors.Is(err, music.ErrArtistNoMBID) ||
 		errors.Is(err, music.ErrNoSetlists) ||
 		errors.As(err, &statusErr) && statusErr.Code == http.StatusNotFound
 }
 
+const (
+	// limits on search parameters sent to setlist.fm
+	setlistMaxPage    = 500 // 10,000 shows
+	setlistMinYear    = 1900
+	setlistMaxTextLen = 100 // city, venue and tour names
+	setlistMaxCodeLen = 8   // state codes
+)
+
 // setlistQuery reads search parameters from the request. Search is false
-// when there are none, meaning list the newest shows.
+// when there are none, meaning list the newest shows. Values that couldn't
+// be real, such as a bad country code or a year in the far future, are an
+// error so they're never sent to setlist.fm.
 func setlistQuery(r *http.Request) (q setlist.Query, page int, search bool, err error) {
 	v := r.URL.Query()
 	page = 1
 	if p := v.Get("p"); p != "" {
 		page, err = strconv.Atoi(p)
-		if err != nil || page < 1 {
+		if err != nil || page < 1 || page > setlistMaxPage {
 			return q, 0, false, ErrInvalidParameter
 		}
 	}
+	maxYear := time.Now().Year() + 1
 	if d := v.Get("date"); d != "" {
 		q.Date, err = time.Parse(time.DateOnly, d)
-		if err != nil {
+		if err != nil || q.Date.Year() < setlistMinYear || q.Date.Year() > maxYear {
 			return q, 0, false, ErrInvalidParameter
 		}
 	}
 	if y := v.Get("year"); y != "" {
 		q.Year, err = strconv.Atoi(y)
-		if err != nil {
+		if err != nil || q.Year < setlistMinYear || q.Year > maxYear {
 			return q, 0, false, ErrInvalidParameter
 		}
 	}
-	q.CityName = v.Get("city")
-	q.StateCode = v.Get("state")
-	q.CountryCode = v.Get("country")
-	q.VenueName = v.Get("venue")
-	q.TourName = v.Get("tour")
+	var ok bool
+	if q.CityName, ok = searchText(v.Get("city")); !ok {
+		return q, 0, false, ErrInvalidParameter
+	}
+	if q.VenueName, ok = searchText(v.Get("venue")); !ok {
+		return q, 0, false, ErrInvalidParameter
+	}
+	if q.TourName, ok = searchText(v.Get("tour")); !ok {
+		return q, 0, false, ErrInvalidParameter
+	}
+	if q.StateCode, ok = searchCode(v.Get("state"), 1, setlistMaxCodeLen); !ok {
+		return q, 0, false, ErrInvalidParameter
+	}
+	if q.CountryCode, ok = searchCode(v.Get("country"), 2, 2); !ok {
+		return q, 0, false, ErrInvalidParameter
+	}
+	q.CountryCode = strings.ToUpper(q.CountryCode)
 	search = q != (setlist.Query{})
 	return q, page, search, nil
+}
+
+// searchText trims a name to search for. It's not ok when it's too long or
+// has control characters.
+func searchText(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	if len(s) > setlistMaxTextLen {
+		return "", false
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) {
+			return "", false
+		}
+	}
+	return s, true
+}
+
+// searchCode checks a state or country code: ASCII letters and digits of
+// the given length. Empty is ok and means not searched.
+func searchCode(s string, minLen, maxLen int) (string, bool) {
+	if s == "" {
+		return "", true
+	}
+	if len(s) < minLen || len(s) > maxLen {
+		return "", false
+	}
+	for _, r := range s {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			return "", false
+		}
+	}
+	return s, true
 }
 
 func showView(st music.SetlistTracks) Show {
@@ -113,7 +176,7 @@ func showView(st music.SetlistTracks) Show {
 		City:       s.Venue.City.Name,
 		State:      stateCode(s.Venue.City.StateCode),
 		Country:    s.Venue.City.Country.Code,
-		URL:        s.Url,
+		URL:        setlistURL(s.Url),
 		Songs:      st.Total(),
 		Matched:    st.Matched(),
 	}
@@ -129,6 +192,16 @@ func stateCode(code string) string {
 		}
 	}
 	return code
+}
+
+// setlistURL is a link from setlist.fm when it goes to setlist.fm, otherwise
+// empty so pages fall back to linking the site itself.
+func setlistURL(link string) string {
+	u, err := url.Parse(link)
+	if err != nil || u.Scheme != "https" || u.Host != "www.setlist.fm" || u.User != nil {
+		return ""
+	}
+	return u.String()
 }
 
 func setlistSongsView(songs []music.SetlistSong) []SetlistSong {
@@ -168,7 +241,7 @@ func SetlistsView(ctx Context, artist model.Artist, page setlist.SetlistPage) *S
 	for _, st := range ctx.Music().SetlistsTracks(page.Setlist) {
 		view.Shows = append(view.Shows, showView(st))
 		if view.URL == "" {
-			view.URL = st.Setlist.Artist.Url
+			view.URL = setlistURL(st.Setlist.Artist.Url)
 		}
 	}
 	return view
@@ -197,7 +270,7 @@ func TourSetlistView(ctx Context, artist model.Artist, tour music.TourSetlist) *
 		Shows:      tour.Shows,
 		First:      tour.First,
 		Last:       tour.Last,
-		URL:        tour.Setlist.Url,
+		URL:        setlistURL(tour.Setlist.Url),
 		Songs:      setlistSongsView(tour.Songs),
 		Total:      tour.Total(),
 		Matched:    tour.Matched(),
@@ -326,13 +399,23 @@ func apiSetlistGetPlaylist(w http.ResponseWriter, r *http.Request) {
 	writePlaylist(w, r, SetlistPlaylist(ctx, st, r.URL.Path))
 }
 
+// findSetlist gets a setlist and matches it to the library. Malformed ids
+// are refused before setlist.fm is asked, and setlists by artists not in the
+// library are not found.
 func findSetlist(ctx Context, id string) (music.SetlistTracks, error) {
+	if !setlist.ValidID(id) {
+		return music.SetlistTracks{}, setlist.ErrInvalidID
+	}
 	m := ctx.Music()
 	s, err := m.Setlist(id)
 	if err != nil {
 		return music.SetlistTracks{}, err
 	}
-	return m.SetlistTracks(s), nil
+	st := m.SetlistTracks(s)
+	if st.Artist.Name == "" {
+		return music.SetlistTracks{}, errSetlistNotInLibrary
+	}
+	return st, nil
 }
 
 // /music/setlists/{id}
@@ -469,11 +552,7 @@ func tourPageView(ctx Context, r *http.Request) (any, string, error) {
 
 // GET /setlists/{id}
 func setlistPageView(ctx Context, r *http.Request) (any, string, error) {
-	id := r.PathValue(ParamID)
-	if !setlistsRegexp.MatchString("/music/setlists/" + id) {
-		return nil, "", ErrNotFound
-	}
-	st, err := findSetlist(ctx, id)
+	st, err := findSetlist(ctx, r.PathValue(ParamID))
 	if err != nil {
 		if isSetlistNotFound(err) {
 			return nil, "", ErrNotFound

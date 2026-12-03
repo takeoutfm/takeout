@@ -34,6 +34,6 @@
   <p class="empty">No songs have been added for this show yet.</p>
   {{ end }}
   <div class="links">
-    Source: <a target="_blank" rel="noopener" href="{{ .Show.URL }}">{{ .Show.ArtistName }} setlist on setlist.fm</a>.
+    Source: {{ if .Show.URL }}<a target="_blank" rel="noopener" href="{{ .Show.URL }}">{{ .Show.ArtistName }} setlist on setlist.fm</a>{{ else }}<a target="_blank" rel="noopener" href="https://www.setlist.fm">setlist.fm</a>{{ end }}.
   </div>
 </div>

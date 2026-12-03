@@ -422,6 +422,9 @@ type TMDBAPIConfig struct {
 type SetlistConfig struct {
 	setlist.Config `mapstructure:",squash"`
 	Client         client.Config
+	// DailyLimit is the most requests to setlist.fm in any 24 hours, for
+	// the whole server. setlist.fm allows 1440 a day; 0 is no limit.
+	DailyLimit int
 }
 
 type TOTPConfig struct {
@@ -606,6 +609,7 @@ func configDefaults(v *viper.Viper) {
 	v.SetDefault("Setlist.ApiKey", "")
 	v.SetDefault("Setlist.BaseURL", setlist.DefaultBaseURL)
 	v.SetDefault("Setlist.Client.MaxAge", "24h") // recent shows change daily
+	v.SetDefault("Setlist.DailyLimit", 1000)     // under setlist.fm's 1440
 
 	v.SetDefault("ListenBrainz.Token", "")
 

@@ -181,7 +181,7 @@ func TestSetlist(t *testing.T) {
 
 func TestSetlistNotFound(t *testing.T) {
 	s, _ := makeClient(t)
-	_, err := s.Setlist("doesnotexist")
+	_, err := s.Setlist("0000beef")
 	var statusErr *client.StatusError
 	if !errors.As(err, &statusErr) || statusErr.Code != http.StatusNotFound {
 		t.Fatalf("expected 404 error, got %v", err)
@@ -215,6 +215,39 @@ func TestQueryValues(t *testing.T) {
 	}
 }
 
+// failServer fails the test when a request is made.
+type failServer struct{ t *testing.T }
+
+func (f *failServer) RoundTrip(r *http.Request) (*http.Response, error) {
+	f.t.Errorf("unexpected request %s", r.URL)
+	return nil, errors.New("unexpected request")
+}
+
+func TestInvalidIDs(t *testing.T) {
+	c := client.NewTransportGetter(client.Config{UserAgent: "test/1.0"}, &failServer{t: t})
+	s := NewClient(Config{ApiKey: "key"}, c)
+	for _, id := range []string{"", ".", "..", "../artist/x", "a/b", "a?p=1",
+		"23BE88F3", "23be88f3 ", "a\r\nX: y", "doesnotexist", strings.Repeat("a", 17)} {
+		if _, err := s.Setlist(id); !errors.Is(err, ErrInvalidID) {
+			t.Errorf("%q: expected ErrInvalidID, got %v", id, err)
+		}
+	}
+	for _, mbid := range []string{"", "..", "../search/setlists", ironMaiden + "/x", "x" + ironMaiden} {
+		if _, err := s.ArtistSetlists(mbid, 1); !errors.Is(err, ErrInvalidID) {
+			t.Errorf("%q: expected ErrInvalidID, got %v", mbid, err)
+		}
+		if mbid == "" {
+			continue // an empty mbid searches without an artist
+		}
+		if _, err := s.Search(Query{ArtistMbid: mbid}, 1); !errors.Is(err, ErrInvalidID) {
+			t.Errorf("%q: expected ErrInvalidID from search, got %v", mbid, err)
+		}
+	}
+	if !ValidID("23be88f3") || !ValidID("63de4613") || !ValidMBID(ironMaiden) {
+		t.Error("expected valid ids")
+	}
+}
+
 func TestNoApiKey(t *testing.T) {
 	c := client.NewTransportGetter(client.Config{UserAgent: "test/1.0"}, &setlistServer{t: t})
 	s := NewClient(Config{}, c)
@@ -223,5 +256,17 @@ func TestNoApiKey(t *testing.T) {
 	}
 	if _, err := s.ArtistSetlists(ironMaiden, 1); !errors.Is(err, ErrNoApiKey) {
 		t.Fatalf("expected ErrNoApiKey, got %v", err)
+	}
+}
+
+func TestHost(t *testing.T) {
+	for base, want := range map[string]string{
+		"":                       "api.setlist.fm",
+		"http://localhost:8089/": "localhost",
+	} {
+		s := NewClient(Config{BaseURL: base}, nil)
+		if got := s.Host(); got != want {
+			t.Errorf("%q: got %q, want %q", base, got, want)
+		}
 	}
 }

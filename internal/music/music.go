@@ -31,6 +31,7 @@ import (
 	"takeoutfm.dev/takeout/internal/auth"
 	"takeoutfm.dev/takeout/internal/config"
 	"takeoutfm.dev/takeout/lib/bucket"
+	"takeoutfm.dev/takeout/lib/client"
 	"takeoutfm.dev/takeout/lib/fanart"
 	"takeoutfm.dev/takeout/lib/lastfm"
 	"takeoutfm.dev/takeout/lib/listenbrainz"
@@ -59,16 +60,21 @@ type Music struct {
 }
 
 func NewMusic(config *config.Config) *Music {
-	client := config.NewGetter()
-	return &Music{
+	getter := config.NewGetter()
+	m := &Music{
 		config: config,
-		fanart: fanart.NewFanart(config.Fanart, client),
-		lastfm: lastfm.NewLastfm(config.LastFM, client),
-		mbz:    musicbrainz.NewMusicBrainz(client),
-		lbz:    listenbrainz.NewListenBrainz(config.ListenBrainz, client),
+		fanart: fanart.NewFanart(config.Fanart, getter),
+		lastfm: lastfm.NewLastfm(config.LastFM, getter),
+		mbz:    musicbrainz.NewMusicBrainz(getter),
+		lbz:    listenbrainz.NewListenBrainz(config.ListenBrainz, getter),
 		setlist: setlist.NewClient(config.Setlist.Config,
 			config.NewGetterWith(config.Setlist.Client)),
 	}
+	if m.setlist.Enabled() {
+		// the limit is for the host, shared by every media collection
+		client.SetDailyLimit(m.setlist.Host(), config.Setlist.DailyLimit)
+	}
+	return m
 }
 
 func (m *Music) Open(ctx context.Context) (err error) {

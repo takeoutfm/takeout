@@ -26,8 +26,15 @@ non-commercial use.
   their usual order, with how many shows played each; GET
   /api/artists/{id}/tour/playlist plays it
 - /music/setlists/{id} and /music/artists/{id}/tour work as playlist refs
-- GET /api/index has HasSetlists; artists also need an ARID. Setlist endpoints are 404 without
-  an API key or an artist MusicBrainz ID, and 502 when setlist.fm fails
+- GET /api/index has HasSetlists; artists also need an ARID. Setlist
+  endpoints are 404 without an API key or an artist MusicBrainz ID, and 502
+  when setlist.fm fails
+- only setlists by artists in the library are shown, and setlist ids must
+  look like setlist.fm's (hex, like 23be88f3); anything else is 404 without
+  asking setlist.fm. Search values are checked first: country is two
+  letters, state letters and digits, names up to 100 characters, years from
+  1900 to next year and pages up to 500, otherwise 400. Source links only go
+  to www.setlist.fm
 - setlist.fm is only asked when a setlist is viewed or played. Setlists are
   also kept in a new setlists table in the music database for the same 24h,
   so opening a show from its list doesn't fetch it again; setlist.fm's terms
@@ -36,6 +43,16 @@ non-commercial use.
   with a search form; a show's page lists its songs, greying out tape and
   songs not in the library; and a Tour Setlist page has the typical
   setlist. Each credits setlist.fm with a link to its source
+- outgoing requests to MusicBrainz, Last.fm, Fanart, setlist.fm and other
+  services are now one a second per host for the whole server; before, each
+  request waited a second, so requests made at the same time all went at
+  once. A request to a host that's been idle goes right away
+- requests to each host are counted for the last 24 hours, not counting
+  cached responses, and a host can have a daily limit. Setlist.DailyLimit
+  (1000; setlist.fm allows 1440 a day) is setlist.fm's, for the whole
+  server; once reached, setlists are unavailable (502) until older requests
+  are a day old. Other hosts aren't limited. client.RateLimiter's RateLimit
+  now returns an error
 - web UI: the artist banner keeps the top of the image when cropped, so
   faces aren't cut off
 - tools/cmd/setlistfm is a fake setlist.fm that serves saved results, for

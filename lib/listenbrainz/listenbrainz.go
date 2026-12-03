@@ -74,7 +74,9 @@ func (l *ListenBrainz) ArtistTopTracks(arid string) ([]TopTrack, error) {
 		return make([]TopTrack, 0), nil
 	}
 
-	client.DefaultLimiter.RateLimit("listenbrainz.org")
+	if err := client.DefaultLimiter.RateLimit("listenbrainz.org"); err != nil {
+		return nil, err
+	}
 
 	// newer listenbrainz requires authhorization header
 	//

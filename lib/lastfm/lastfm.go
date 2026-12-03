@@ -65,7 +65,9 @@ func (m *Lastfm) ArtistTopTracks(arid string) []TopTrack {
 		return make([]TopTrack, 0)
 	}
 
-	client.DefaultLimiter.RateLimit("last.fm")
+	if err := client.DefaultLimiter.RateLimit("last.fm"); err != nil {
+		return make([]TopTrack, 0)
+	}
 	api := lfm.New(m.config.Key, m.config.Secret)
 	result, _ := api.Artist.GetTopTracks(lfm.P{"mbid": arid})
 	sort.Slice(result.Tracks, func(i, j int) bool {
@@ -88,7 +90,9 @@ func (m *Lastfm) SimilarArtists(arid string) map[string]float64 {
 		return make(map[string]float64)
 	}
 
-	client.DefaultLimiter.RateLimit("last.fm")
+	if err := client.DefaultLimiter.RateLimit("last.fm"); err != nil {
+		return make(map[string]float64)
+	}
 	api := lfm.New(m.config.Key, m.config.Secret)
 	result, _ := api.Artist.GetSimilar(lfm.P{"mbid": arid})
 
@@ -118,7 +122,9 @@ func (m *Lastfm) ArtistSearch(name string) (string, string) {
 		return "", ""
 	}
 
-	client.DefaultLimiter.RateLimit("last.fm")
+	if err := client.DefaultLimiter.RateLimit("last.fm"); err != nil {
+		return "", ""
+	}
 	api := lfm.New(m.config.Key, m.config.Secret)
 	result, _ := api.Artist.Search(lfm.P{"artist": name})
 

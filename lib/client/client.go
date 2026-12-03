@@ -48,6 +48,9 @@ const (
 var (
 	ErrCacheMiss          = errors.New("cache miss")
 	ErrSchemeNotSupported = errors.New("scheme not supported")
+	// ErrDailyLimit is returned without making a request when a host has
+	// had its daily limit of requests in the last 24 hours.
+	ErrDailyLimit = errors.New("daily request limit reached")
 )
 
 // StatusError is returned for a response that isn't 200 OK, so callers can
@@ -61,8 +64,10 @@ func (e *StatusError) Error() string {
 	return fmt.Sprintf("http error %d: %s", e.Code, e.URL)
 }
 
+// RateLimiter waits until a request to host may be made. It returns an
+// error, such as ErrDailyLimit, when the request must not be made.
 type RateLimiter interface {
-	RateLimit(host string)
+	RateLimit(host string) error
 }
 
 type Config struct {
@@ -145,22 +150,132 @@ func NewTransportGetter(config Config, transport http.RoundTripper) Getter {
 	return c
 }
 
-var DefaultLimiter RateLimiter = &timeLimiter{}
+// DefaultLimiter allows one request a second to each host, for the whole
+// process, however many requests are made at once. It counts requests to
+// each host and enforces daily limits set with SetDailyLimit.
+var DefaultLimiter RateLimiter = defaultLimiter
 var UnlimitedLimiter RateLimiter = unlimitedLimiter(0)
 
-type timeLimiter struct {
-	lastRequest sync.Map
+var defaultLimiter = newTimeLimiter(time.Second)
+
+// SetDailyLimit limits DefaultLimiter to limit requests to host in any 24
+// hours. A limit of 0 or less removes it. Hosts are unlimited by default.
+func SetDailyLimit(host string, limit int) {
+	defaultLimiter.setDailyLimit(host, limit)
 }
 
-func (l *timeLimiter) RateLimit(host string) {
-	t := time.Now()
-	time.Sleep(time.Second)
-	l.lastRequest.Store(host, t)
+// DailyCounts is the number of requests DefaultLimiter allowed to each host
+// in the last 24 hours. Cached responses aren't counted.
+func DailyCounts() map[string]int {
+	return defaultLimiter.dailyCounts()
+}
+
+// timeLimiter spaces the start of requests to each host at least interval
+// apart. Each caller reserves the host's next free time and sleeps until
+// then, so concurrent callers take turns in the order they arrived. A
+// request to a host that hasn't been used for an interval goes right away.
+//
+// It also counts requests to each host by the hour, for the last 24 hours,
+// and refuses requests to a host that has reached its daily limit.
+type timeLimiter struct {
+	interval time.Duration
+	clock    func() time.Time // for counting; tests change it
+	mu       sync.Mutex
+	next     map[string]time.Time // host -> earliest start of its next request
+	counts   map[string]*hourCounts
+	limits   map[string]int
+}
+
+func newTimeLimiter(interval time.Duration) *timeLimiter {
+	return &timeLimiter{
+		interval: interval,
+		clock:    time.Now,
+		next:     make(map[string]time.Time),
+		counts:   make(map[string]*hourCounts),
+		limits:   make(map[string]int),
+	}
+}
+
+func (l *timeLimiter) RateLimit(host string) error {
+	l.mu.Lock()
+	hour := l.clock().Unix() / 3600
+	counts := l.counts[host]
+	if counts == nil {
+		counts = &hourCounts{}
+		l.counts[host] = counts
+	}
+	if limit := l.limits[host]; limit > 0 && counts.total(hour) >= limit {
+		l.mu.Unlock()
+		return fmt.Errorf("%w: %d requests to %s", ErrDailyLimit, limit, host)
+	}
+	counts.add(hour)
+
+	now := time.Now()
+	start := l.next[host]
+	if start.Before(now) {
+		start = now
+	}
+	l.next[host] = start.Add(l.interval)
+	l.mu.Unlock()
+	time.Sleep(time.Until(start))
+	return nil
+}
+
+func (l *timeLimiter) setDailyLimit(host string, limit int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if limit > 0 {
+		l.limits[host] = limit
+	} else {
+		delete(l.limits, host)
+	}
+}
+
+func (l *timeLimiter) dailyCounts() map[string]int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	hour := l.clock().Unix() / 3600
+	result := make(map[string]int)
+	for host, counts := range l.counts {
+		if n := counts.total(hour); n > 0 {
+			result[host] = n
+		}
+	}
+	return result
+}
+
+// hourCounts is requests per hour for the last 24 hours. Slot i counts
+// hour[i], an hour since the epoch, and is reused when that hour is over a
+// day old.
+type hourCounts struct {
+	count [24]int
+	hour  [24]int64
+}
+
+func (c *hourCounts) add(hour int64) {
+	i := hour % 24
+	if c.hour[i] != hour {
+		c.hour[i] = hour
+		c.count[i] = 0
+	}
+	c.count[i]++
+}
+
+// total is the requests in this hour and the 23 before it.
+func (c *hourCounts) total(hour int64) int {
+	n := 0
+	for i := range c.count {
+		if c.hour[i] > hour-24 && c.hour[i] <= hour {
+			n += c.count[i]
+		}
+	}
+	return n
 }
 
 type unlimitedLimiter int
 
-func (unlimitedLimiter) RateLimit(host string) {
+func (unlimitedLimiter) RateLimit(host string) error {
+	return nil
 }
 
 func (c *client) doGet(headers map[string]string, urlStr string) (*http.Response, error) {
@@ -200,7 +315,10 @@ func (c *client) doGet(headers map[string]string, urlStr string) (*http.Response
 		}
 	}
 	if throttle {
-		c.rateLimiter.RateLimit(url.Hostname())
+		if err := c.rateLimiter.RateLimit(url.Hostname()); err != nil {
+			// not made, so nothing to retry
+			return nil, err
+		}
 	}
 
 	//log.Printf("get %s\n", req.URL.String())

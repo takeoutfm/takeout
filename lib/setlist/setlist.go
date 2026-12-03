@@ -25,6 +25,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -39,8 +40,25 @@ const (
 )
 
 var (
-	ErrNoApiKey = errors.New("setlist.fm api key not configured")
+	ErrNoApiKey  = errors.New("setlist.fm api key not configured")
+	ErrInvalidID = errors.New("invalid setlist.fm id")
+
+	// setlist ids are hex, like 23be88f3
+	idRegexp = regexp.MustCompile(`^[0-9a-f]{4,16}$`)
+	// MusicBrainz ids are UUIDs
+	mbidRegexp = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 )
+
+// ValidID is true for a well-formed setlist id. Anything else is never sent
+// to setlist.fm.
+func ValidID(id string) bool {
+	return idRegexp.MatchString(id)
+}
+
+// ValidMBID is true for a well-formed MusicBrainz id.
+func ValidMBID(mbid string) bool {
+	return mbidRegexp.MatchString(mbid)
+}
 
 type Config struct {
 	ApiKey string
@@ -65,6 +83,15 @@ func (s *Client) baseURL() string {
 		return strings.TrimSuffix(s.config.BaseURL, "/")
 	}
 	return DefaultBaseURL
+}
+
+// Host is the API's host name, as the client.RateLimiter knows it.
+func (s *Client) Host() string {
+	u, err := url.Parse(s.baseURL())
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
 }
 
 // Enabled is true when an API key is configured.
@@ -217,6 +244,9 @@ func (q Query) values() url.Values {
 // ArtistSetlists returns one page of an artist's setlists, newest first.
 // Pages start at 1.
 func (s *Client) ArtistSetlists(mbid string, page int) (SetlistPage, error) {
+	if !ValidMBID(mbid) {
+		return SetlistPage{}, ErrInvalidID
+	}
 	v := url.Values{}
 	v.Set("p", strconv.Itoa(max(page, 1)))
 	return s.fetchPage(s.baseURL() + "/artist/" + url.PathEscape(mbid) + "/setlists?" + v.Encode())
@@ -225,6 +255,9 @@ func (s *Client) ArtistSetlists(mbid string, page int) (SetlistPage, error) {
 // Search returns one page of setlists matching the query. Pages start at 1.
 // No matches is an empty page, not an error.
 func (s *Client) Search(q Query, page int) (SetlistPage, error) {
+	if q.ArtistMbid != "" && !ValidMBID(q.ArtistMbid) {
+		return SetlistPage{}, ErrInvalidID
+	}
 	v := q.values()
 	v.Set("p", strconv.Itoa(max(page, 1)))
 	return s.fetchPage(s.baseURL() + "/search/setlists?" + v.Encode())
@@ -253,6 +286,9 @@ func (s *Client) ArtistYear(mbid string, year int, maxPages int) ([]Setlist, err
 
 // Setlist returns the current version of a setlist by its id.
 func (s *Client) Setlist(id string) (Setlist, error) {
+	if !ValidID(id) {
+		return Setlist{}, ErrInvalidID
+	}
 	var result Setlist
 	err := s.get(s.baseURL()+"/setlist/"+url.PathEscape(id), &result)
 	return result, err

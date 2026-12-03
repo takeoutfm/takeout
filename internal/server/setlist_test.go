@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -64,7 +65,18 @@ func TestSetlistQuery(t *testing.T) {
 		t.Errorf("got %+v page %d search %v", q, page, search)
 	}
 
-	for _, bad := range []string{"p=0", "p=x", "date=10-27-2022", "year=x"} {
+	r = httptest.NewRequest("GET", "/api/artists/1/setlists?country=gb&city=+London+", nil)
+	q, _, _, err = setlistQuery(r)
+	if err != nil || q.CountryCode != "GB" || q.CityName != "London" {
+		t.Errorf("expected GB and London, got %+v %v", q, err)
+	}
+
+	long := strings.Repeat("x", setlistMaxTextLen+1)
+	for _, bad := range []string{"p=0", "p=x", "p=501", "date=10-27-2022",
+		"date=1850-01-01", "date=3000-01-01", "year=x", "year=0", "year=1899",
+		"year=99999", "city=" + long, "venue=" + long, "tour=" + long,
+		"city=a%0d%0ab", "venue=a%00b", "country=USA", "country=U", "country=U%26",
+		"state=F+L", "state=FL%3Fx", "state=ABCDEFGHI"} {
 		r = httptest.NewRequest("GET", "/api/artists/1/setlists?"+bad, nil)
 		if _, _, _, err := setlistQuery(r); err == nil {
 			t.Errorf("expected error for %s", bad)
@@ -83,6 +95,7 @@ func TestSetlistErr(t *testing.T) {
 		{&client.StatusError{Code: 404}, http.StatusNotFound},
 		{fmt.Errorf("wrapped: %w", &client.StatusError{Code: 404}), http.StatusNotFound},
 		{&client.StatusError{Code: 429}, http.StatusBadGateway},
+		{fmt.Errorf("%w: 1000 requests to api.setlist.fm", client.ErrDailyLimit), http.StatusBadGateway},
 		{errors.New("timeout"), http.StatusBadGateway},
 	}
 	for _, tc := range tests {
@@ -113,6 +126,114 @@ func TestApiArtistSetlistsNotFound(t *testing.T) {
 	}
 	if code := artistResource(t, ResTour, apiArtistGetPlaylist); code != http.StatusNotFound {
 		t.Errorf("tour playlist: expected 404, got %d", code)
+	}
+}
+
+func TestSetlistURL(t *testing.T) {
+	for link, want := range map[string]string{
+		"https://www.setlist.fm/setlist/x-23be88f3.html": "https://www.setlist.fm/setlist/x-23be88f3.html",
+		"http://www.setlist.fm/setlist/x.html":           "",
+		"https://setlist.fm.evil.example/x":              "",
+		"https://evil.example/www.setlist.fm/":           "",
+		"https://user@www.setlist.fm/x":                  "",
+		"javascript:alert(1)":                            "",
+		"":                                               "",
+	} {
+		if got := setlistURL(link); got != want {
+			t.Errorf("%q: got %q, want %q", link, got, want)
+		}
+	}
+}
+
+// setlistFMContext is a test context whose music talks to a fake setlist.fm
+// that serves one setlist by Iron Maiden, who isn't in the test library. It
+// returns the setlist's id and the paths requested. The id isn't 23be88f3
+// since the music database is shared by tests and setlists are kept in it.
+func setlistFMContext(t *testing.T) (*TestContext, string, *[]string) {
+	data, err := os.ReadFile("../../lib/setlist/test/artist_ca891d65-d9b0-4258-89f7-e6ba29d83767_2022_1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var page setlist.SetlistPage
+	if err := json.Unmarshal(data, &page); err != nil {
+		t.Fatal(err)
+	}
+	served := page.Setlist[1]
+	show, _ := json.Marshal(served)
+	var requests []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests = append(requests, r.URL.RawPath+r.URL.Path)
+		if r.URL.Path == "/setlist/"+served.Id {
+			w.Header().Set("Content-Type", "application/json")
+			w.Write(show)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(srv.Close)
+
+	ctx := NewTestContext(t)
+	cfg := ctx.Config()
+	cfg.Setlist.ApiKey = "test"
+	cfg.Setlist.BaseURL = srv.URL
+	cfg.Setlist.Client.CacheDir = t.TempDir()
+	ctx.m = music.NewMusic(cfg)
+	if err := ctx.m.Open(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return ctx, served.Id, &requests
+}
+
+func TestApiSetlistGetInvalidID(t *testing.T) {
+	ctx, _, requests := setlistFMContext(t)
+	for _, id := range []string{"", ".", "..", "../artist/x", "a/b", "a?p=1",
+		"a#x", "a\r\nX: y", "23BE88F3", "doesnotexist"} {
+		for _, handler := range []http.HandlerFunc{apiSetlistGet, apiSetlistGetPlaylist} {
+			r := httptest.NewRequest("GET", "/api/setlists/x", nil)
+			r.SetPathValue(ParamID, id)
+			r = withContext(r, ctx)
+			w := httptest.NewRecorder()
+			handler(w, r)
+			if w.Code != http.StatusNotFound {
+				t.Errorf("%q: expected 404, got %d", id, w.Code)
+			}
+		}
+		r := httptest.NewRequest("GET", "/setlists/x", nil)
+		r.SetPathValue(ParamID, id)
+		if _, _, err := setlistPageView(ctx, r); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%q: expected page not found, got %v", id, err)
+		}
+	}
+	if len(*requests) != 0 {
+		t.Errorf("expected no setlist.fm requests, got %v", *requests)
+	}
+}
+
+func TestApiSetlistGetNotInLibrary(t *testing.T) {
+	ctx, id, requests := setlistFMContext(t)
+	for _, handler := range []http.HandlerFunc{apiSetlistGet, apiSetlistGetPlaylist} {
+		r := httptest.NewRequest("GET", "/api/setlists/"+id, nil)
+		r.SetPathValue(ParamID, id)
+		r = withContext(r, ctx)
+		w := httptest.NewRecorder()
+		handler(w, r)
+		if w.Code != http.StatusNotFound {
+			t.Errorf("expected 404 for an artist not in the library, got %d", w.Code)
+		}
+	}
+	r := httptest.NewRequest("GET", "/setlists/"+id, nil)
+	r.SetPathValue(ParamID, id)
+	if _, _, err := setlistPageView(ctx, r); !errors.Is(err, ErrNotFound) {
+		t.Errorf("expected page not found, got %v", err)
+	}
+	plist := spiff.NewPlaylist(spiff.TypeMusic)
+	plist.Spiff.Entries = []spiff.Entry{{Ref: "/music/setlists/" + id}}
+	if err := Resolve(ctx, plist); err == nil {
+		t.Error("expected resolve error for an artist not in the library")
+	}
+	// fetched once, then from the setlists table
+	if len(*requests) != 1 {
+		t.Errorf("expected one setlist.fm request, got %v", *requests)
 	}
 }
 
@@ -153,6 +274,7 @@ func testSetlistTracks() music.SetlistTracks {
 				City: setlist.City{Name: "Tampa", StateCode: "FL",
 					Country: setlist.Country{Code: "US"}}},
 			Tour: setlist.Tour{Name: "Legacy of the Beast"},
+			Url:  "https://www.setlist.fm/setlist/test-artist/2022/amalie-arena-tampa-fl-23be88f3.html",
 		},
 		Songs: []music.SetlistSong{
 			{Name: "Intro", Tape: true, Tracks: []model.Track{track}},
