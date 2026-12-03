@@ -1,3 +1,9 @@
+## 0.33.1
+
+- setlist songs match library tracks ignoring accents, so "Electric Café"
+  plays "Electric Cafe". Look-alike letters match too, like the phi symbol
+  and Latin phi
+
 ## 0.33.0
 
 Setlists: concert setlists from setlist.fm matched to your library, to play

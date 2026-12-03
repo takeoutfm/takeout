@@ -32,7 +32,16 @@ func TestNormalizeTitle(t *testing.T) {
 		{"Rock & Roll", "rock and roll"},
 		{"  2 Minutes to Midnight ", "2 minutes to midnight"},
 		{"Hallowed Be Thy Name…", "hallowed be thy name"},
-		{"Motörhead", "motörhead"},
+		{"Motörhead", "motorhead"},
+		{"Electric Café", "electric cafe"},
+		{"Electric Cafe", "electric cafe"},
+		{"Ithica 27 ϕ 9", "ithica 27 φ 9"},
+		{"Ithica 27 ɸ 9", "ithica 27 φ 9"},
+		{"Ithica 27 Φ 9", "ithica 27 φ 9"},
+		{"Straße", "strasse"},
+		{"Smørrebrød", "smorrebrod"},
+		{"Ｆｕｌｌ ﬁve", "full five"},
+		{"Señor", "senor"},
 		{"!!!", ""},
 	}
 	for _, tc := range tests {

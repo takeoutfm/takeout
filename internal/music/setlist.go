@@ -22,6 +22,8 @@ import (
 	"strings"
 	"unicode"
 
+	"golang.org/x/text/unicode/norm"
+
 	"takeoutfm.dev/takeout/lib/setlist"
 	. "takeoutfm.dev/takeout/model"
 )
@@ -344,23 +346,49 @@ func baseTitle(title string) string {
 	return b.String()
 }
 
-// normalizeTitle lowercases a title, spells out "&", drops apostrophes, and
-// turns other punctuation into single spaces so "Don't Stop Me Now!" and
-// "dont stop me now" are the same.
+// foldLetters are letters that compatibility decomposition leaves alone,
+// spelled the way they're usually written without them. Latin phi becomes
+// Greek phi, which is what "ϕ" decomposes to.
+var foldLetters = map[rune]string{
+	'ß': "ss",
+	'ø': "o",
+	'æ': "ae",
+	'œ': "oe",
+	'ł': "l",
+	'đ': "d",
+	'ð': "d",
+	'þ': "th",
+	'ı': "i",
+	'ɸ': "φ",
+}
+
+// normalizeTitle lowercases a title, spells out "&", drops apostrophes and
+// accents, and turns other punctuation into single spaces so "Don't Stop Me
+// Now!" and "dont stop me now" are the same, as are "Electric Café" and
+// "Electric Cafe". Compatibility decomposition also folds look-alike forms
+// such as ligatures, full-width letters and the phi symbol "ϕ".
 func normalizeTitle(title string) string {
 	title = strings.ReplaceAll(title, "&", " and ")
+	title = norm.NFKD.String(strings.ToLower(title))
 	var b strings.Builder
 	space := false
-	for _, r := range strings.ToLower(title) {
+	letter := func(s string) {
+		if space && b.Len() > 0 {
+			b.WriteRune(' ')
+		}
+		space = false
+		b.WriteString(s)
+	}
+	for _, r := range title {
 		switch {
 		case r == '\'' || r == '’' || r == '`':
 			// drop
+		case unicode.Is(unicode.Mn, r):
+			// drop accents left by decomposition
+		case foldLetters[r] != "":
+			letter(foldLetters[r])
 		case unicode.IsLetter(r) || unicode.IsDigit(r):
-			if space && b.Len() > 0 {
-				b.WriteRune(' ')
-			}
-			space = false
-			b.WriteRune(r)
+			letter(string(r))
 		default:
 			space = true
 		}
