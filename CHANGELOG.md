@@ -17,7 +17,9 @@ non-commercial use.
 - GET /api/artists/{id}/setlists lists an artist's shows, newest first, 20
   per page (?p=), with how many of each show's songs are in the library;
   ?date= (YYYY-MM-DD), year, city, state, country, venue or tour searches
-  instead. Upcoming shows have no songs yet
+  instead. Upcoming shows have no songs yet. A show's State is a letter
+  code like FL or NSW, and empty where setlist.fm has a region number, like
+  19 for Kanagawa
 - GET /api/setlists/{id}, by setlist.fm's ID, has a show's songs in order,
   numbered as setlist.fm does, with encores, covers and their library
   tracks; GET /api/setlists/{id}/playlist plays it
@@ -33,8 +35,8 @@ non-commercial use.
   look like setlist.fm's (hex, like 23be88f3); anything else is 404 without
   asking setlist.fm. Search values are checked first: country is two
   letters, state letters and digits, names up to 100 characters, years from
-  1900 to next year and pages up to 500, otherwise 400. Source links only go
-  to www.setlist.fm
+  1900 to next year and pages up to 500, otherwise 400 (404 on the web
+  page). Source links only go to www.setlist.fm
 - setlist.fm is only asked when a setlist is viewed or played. Setlists are
   also kept in a new setlists table in the music database for the same 24h,
   so opening a show from its list doesn't fetch it again; setlist.fm's terms
