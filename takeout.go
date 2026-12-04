@@ -19,6 +19,6 @@ package takeout // import "takeoutfm.dev/takeout"
 
 const (
 	AppName = "Takeout"
-	Version = "0.33.0"
+	Version = "0.33.1"
 	Contact = "takeoutfm.com"
 )

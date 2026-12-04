@@ -3,6 +3,11 @@
 - setlist songs match library tracks ignoring accents, so "Electric Café"
   plays "Electric Cafe". Look-alike letters match too, like the phi symbol
   and Latin phi
+- web: the artist banner is never cropped. The whole picture is fitted over
+  a blurred copy of itself, so faces aren't cut off in a wide or narrow
+  window
+- web: a show's setlist and the tour setlist no longer show the artist's
+  banner; they start with the show
 
 ## 0.33.0
 
