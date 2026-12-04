@@ -1,5 +1,10 @@
 <div>
-  {{ if .Background }}<img class="banner" src="{{ .Background }}" alt="">{{ end }}
+  {{ if .Background }}
+  <div class="banner">
+    <img class="banner-fill" src="{{ .Background }}" alt="">
+    <img class="banner-image" src="{{ .Background }}" alt="">
+  </div>
+  {{ end }}
   <div class="page-head">
     <div>
       <h1>{{ .Artist.Name }}</h1>

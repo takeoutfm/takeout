@@ -1,5 +1,4 @@
 <div>
-  {{ with .Tour }}{{ if .Background }}<img class="banner" src="{{ .Background }}" alt="">{{ end }}{{ end }}
   <h1>{{ .Artist.Name }}: {{ if and .Tour .Tour.Tour }}{{ .Tour.Tour }}{{ else }}Tour Setlist{{ end }}</h1>
   {{ with .Tour }}
   <div class="muted">
