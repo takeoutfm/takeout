@@ -2,6 +2,9 @@
 Description=TakeoutFM server
 Documentation=https://takeoutfm.com/docs/server/
 After=network.target
+# Only once configured (takeout.yaml in ConfigDirectory or StateDirectory).
+ConditionPathExists=|/etc/takeout/takeout.yaml
+ConditionPathExists=|/var/lib/takeout/takeout.yaml
 
 [Service]
 ExecStart=/usr/bin/takeout

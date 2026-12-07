@@ -60,7 +60,7 @@ TMDB_CMD_DIR = tools/cmd/tmdb
 TMDB_CMD_TARGET = ${TMDB_CMD_DIR}/tmdb
 TMDB_CMD_SRC = $(wildcard ${TMDB_CMD_DIR}/*.go)
 
-.PHONY: all install clean
+.PHONY: all install clean deb
 
 all: server playout
 
@@ -110,6 +110,10 @@ clean:
 	rm -f ${PLAYOUT_CMD_TARGET}
 	@cd ${TMDB_CMD_DIR} && ${GO} clean
 	rm -f ${TMDB_CMD_TARGET}
+
+# takeoutfm-server_<version>_<arch>.deb in dist/ (the TakeoutFM apt repo)
+deb:
+	build/deb.sh
 
 docker docker-build: clean
 	${DOCKER} buildx build --rm -t ${DOCKER_IMAGE} build

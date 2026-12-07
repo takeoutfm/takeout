@@ -20,3 +20,6 @@
 takeout.ini
 *.bleve
 #*.json
+
+# make deb
+/dist/
