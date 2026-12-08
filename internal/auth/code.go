@@ -29,7 +29,8 @@ import (
 )
 
 const (
-	CodeChars = "123456789ABCDEFGHILKMNPQRSTUVWXYZ"
+	// No 0, O or I, which are easily mistaken for O, 0 or 1.
+	CodeChars = "123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 	CodeSize  = 6
 
 	// CodePollInterval is how long clients should wait between checks to see
