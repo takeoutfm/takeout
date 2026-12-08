@@ -19,9 +19,10 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
-	rando "math/rand"
+	"math/big"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -49,15 +50,18 @@ var runCmd = &cobra.Command{
 const (
 	passwordSize = 14
 	tokenSize    = 16
-	secretChars  = "0123456789abcdefghijklmnpqrstuvwxyzABCDEFGHILKMNOPQRSTUVWXYZ~`!@#$%^&*()_-+={[}];:,<.>/?"
+	secretChars  = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ~`!@#$%^&*()_-+={[}];:,<.>/?"
 )
 
 func generateSecret(size int) string {
 	var secret strings.Builder
-	//rando.Seed(time.Now().UnixNano())
+	max := big.NewInt(int64(len(secretChars)))
 	for range size {
-		n := rando.Intn(len(secretChars))
-		secret.WriteString(string(secretChars[n]))
+		n, err := rand.Int(rand.Reader, max)
+		if err != nil {
+			panic(err)
+		}
+		secret.WriteByte(secretChars[n.Int64()])
 	}
 	return secret.String()
 }

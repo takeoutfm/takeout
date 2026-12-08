@@ -1,3 +1,17 @@
+## 0.33.2
+
+- packaging: make deb builds takeoutfm-server_<version>_<arch>.deb, with
+  the server, takeout.service and a takeout system user. The service is
+  enabled on install and restarted on upgrade, and only starts once
+  takeout.yaml exists in /etc/takeout or /var/lib/takeout. It's published
+  in the TakeoutFM apt repo beside the Linux apps
+- link codes leave out I instead of J, so with 0 and O no two characters
+  look alike
+- takeout run: the secrets and the password it makes for a new user come
+  from a cryptographic random source, and can use every letter; o and J
+  were missing before
+- build: removed the unused Dockerfile
+
 ## 0.33.1
 
 - setlist songs match library tracks ignoring accents, so "Electric Café"
