@@ -97,3 +97,56 @@ func TestFillMonthGaps(t *testing.T) {
 		t.Error("expect 9 zeros")
 	}
 }
+
+func TestCountByArtist(t *testing.T) {
+	track := func(artist, trackArtist string, count int) model.ActivityTrack {
+		return model.ActivityTrack{
+			Track: model.Track{Artist: artist, TrackArtist: trackArtist},
+			Count: count,
+		}
+	}
+	tracks := []model.ActivityTrack{
+		// a compilation: each track counts for its own artist
+		track("Various Artists", "Colfax Abbey", 3),
+		track("Various Artists", "Starphase 23", 1),
+		track("Various Artists", "", 1),
+		// a featured artist counts for the release artist
+		track("Beck", "Beck feat. Someone", 2),
+		track("Beck", "Beck", 2),
+	}
+	library := []model.Artist{{Name: "Beck", ARID: "beck-arid"}, {Name: "Various Artists"}}
+
+	result := countByArtist(tracks, library)
+
+	want := []struct {
+		name  string
+		arid  string
+		count int
+	}{
+		{"Beck", "beck-arid", 4},
+		{"Colfax Abbey", "", 3},
+		{"Starphase 23", "", 1},
+		{"Various Artists", "", 1},
+	}
+	if len(result) != len(want) {
+		t.Fatalf("got %d artists, want %d: %+v", len(result), len(want), result)
+	}
+	got := make(map[string]model.ActivityArtist)
+	for _, r := range result {
+		got[r.Artist.Name] = r
+	}
+	for _, w := range want {
+		r, ok := got[w.name]
+		if !ok {
+			t.Errorf("%s missing", w.name)
+			continue
+		}
+		if r.Count != w.count || r.Artist.ARID != w.arid {
+			t.Errorf("%s: got count %d arid %q, want %d %q",
+				w.name, r.Count, r.Artist.ARID, w.count, w.arid)
+		}
+	}
+	if result[0].Artist.Name != "Beck" || result[1].Artist.Name != "Colfax Abbey" {
+		t.Errorf("not most played first: %+v", result)
+	}
+}

@@ -27,10 +27,10 @@
       <div class="section-head"><h2>Artists</h2></div>
       <ol class="tracks">
 	{{ range .Artists }}
-	<li><a class="track nodecor" href="{{.Artist|link}}">
+	<li>{{ if .Artist.ID }}<a class="track nodecor" href="{{.Artist|link}}">{{ else }}<div class="track plain">{{ end }}
 	  <div class="text"><div class="title">{{ .Artist.Name }}</div></div>
 	  <span class="count">{{ .Count }}</span>
-	</a></li>
+	{{ if .Artist.ID }}</a>{{ else }}</div>{{ end }}</li>
 	{{ else }}<li class="empty">None.</li>{{ end }}
       </ol>
     </section>
@@ -57,7 +57,7 @@
 	  <img class="thumb" src="{{.Track|cover}}" alt="" loading="lazy">
 	  <div class="text">
 	    <div class="title">{{ .Track.Title }}</div>
-	    <div class="sub">{{ .Track.Artist }}</div>
+	    <div class="sub">{{ .Track.PreferredArtist }}</div>
 	  </div>
 	  <span class="count">{{ .Count }}</span>
 	</li>

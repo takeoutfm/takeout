@@ -652,6 +652,15 @@ a.tile:visited {
     background-color: #2c2c2c;
 }
 
+/* A row that isn't a link (an artist not in the library). */
+.track.plain {
+    cursor: default;
+}
+
+.track.plain:hover {
+    background-color: transparent;
+}
+
 .track .num {
     flex: none;
     width: 2em;

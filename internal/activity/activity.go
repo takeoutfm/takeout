@@ -324,23 +324,40 @@ func (a *Activity) TopReleases(ctx Context, tracks []ActivityTrack) []ActivityRe
 // select count(strftime("%Y-%m-%d", date)), strftime("%Y-%m-%d", date) from track_events group by strftime("%Y-%m-%d", date) order by date desc limit 10000;
 
 func (a *Activity) groupByArtist(ctx Context, tracks []ActivityTrack) []ActivityArtist {
-	// count tracks by artist (ARID)
+	return countByArtist(tracks, ctx.Music().Artists())
+}
+
+// activityArtist is the artist a play counts for: the release artist, except
+// on a compilation ("Various Artists"), where it's the track's own artist.
+// Featured artists ("A feat. B") count for the release artist, A.
+func activityArtist(t Track) string {
+	if t.Artist == music.VariousArtists && t.TrackArtist != "" {
+		return t.TrackArtist
+	}
+	return t.Artist
+}
+
+// countByArtist counts plays by artist, most played first. An artist not in
+// the library (one only on a compilation) has just a name.
+func countByArtist(tracks []ActivityTrack, library []Artist) []ActivityArtist {
 	counts := make(map[string]int)
 	for _, t := range tracks {
-		counts[t.Track.Artist] += t.Count
+		counts[activityArtist(t.Track)] += t.Count
 	}
 
 	keys := sortByCount(counts)
 
-	list := ctx.Music().Artists()
 	artists := make(map[string]Artist)
-	for _, v := range list {
+	for _, v := range library {
 		artists[v.Name] = v
 	}
 
 	result := make([]ActivityArtist, 0, len(keys))
 	for _, key := range keys {
-		artist := artists[key]
+		artist, ok := artists[key]
+		if !ok {
+			artist = Artist{Name: key}
+		}
 		count := counts[key]
 		result = append(result, ActivityArtist{Artist: artist, Count: count})
 	}
