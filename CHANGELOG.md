@@ -1,3 +1,16 @@
+## 0.33.3
+
+- activity: a compilation's plays count for each track's own artist in Top
+  Artists, not for "Various Artists". Featured artists ("A feat. B") still
+  count for A. An artist who is only on a compilation isn't in the library,
+  so it comes back with a name only and an ID of 0
+- web: Activity's Tracks list shows each track's own artist, and an
+  artist who isn't in the library is listed without a link
+- playout: ListenBrainz now uses github.com/hirigaray/go-listenbrainz, in
+  place of kori/go-listenbrainz
+- build: updated Go modules, including the AWS SDK, bleve, gorm and
+  golang.org/x/crypto
+
 ## 0.33.2
 
 - packaging: make deb builds takeoutfm-server_<version>_<arch>.deb, with

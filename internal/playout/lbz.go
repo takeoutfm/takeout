@@ -20,7 +20,7 @@ package playout
 import (
 	"time"
 
-	lbz "github.com/kori/go-listenbrainz"
+	lbz "github.com/hirigaray/go-listenbrainz"
 	"takeoutfm.dev/takeout/player"
 )
 
