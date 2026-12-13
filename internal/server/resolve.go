@@ -186,6 +186,31 @@ func resolveReleaseRef(ctx Context, id string, entries []spiff.Entry) ([]spiff.E
 	return entries, nil
 }
 
+// /music/releases/{id}/discs/{first}/tracks or .../discs/{first}-{last}/tracks:
+// some of a release's discs, such as one album within a compilation
+func resolveReleaseDiscsRef(ctx Context, id, first, last string, entries []spiff.Entry) ([]spiff.Entry, error) {
+	release, err := ctx.FindRelease(id)
+	if err != nil {
+		return entries, err
+	}
+	from := str.Atoi(first)
+	to := from
+	if last != "" {
+		to = str.Atoi(last)
+	}
+	if to < from {
+		return entries, ErrInvalidDiscs
+	}
+	var tracks []model.Track
+	for _, t := range ctx.FindReleaseTracks(release) {
+		if t.DiscNum >= from && t.DiscNum <= to {
+			tracks = append(tracks, t)
+		}
+	}
+	entries = addTrackEntries(ctx, tracks, entries)
+	return entries, nil
+}
+
 // /music/tracks/{id}
 func resolveTrackRef(ctx Context, id string, entries []spiff.Entry) ([]spiff.Entry, error) {
 	t, err := ctx.FindTrack(id)
@@ -590,6 +615,7 @@ func RefreshStation(ctx Context, s *model.Station) *spiff.Playlist {
 var (
 	artistsRegexp               = regexp.MustCompile(`^/music/artists/([0-9a-zA-Z-]+)/([\w]+)$`)
 	releasesRegexp              = regexp.MustCompile(`^/music/releases/([0-9a-zA-Z-]+)/tracks$`)
+	releaseDiscsRegexp          = regexp.MustCompile(`^/music/releases/([0-9a-zA-Z-]+)/discs/([0-9]+)(?:-([0-9]+))?/tracks$`)
 	tracksRegexp                = regexp.MustCompile(`^/music/tracks/([\d]+)$`)
 	trackRadioRegexp            = regexp.MustCompile(`^/music/tracks/([\d]+)/radio$`)
 	searchRegexp                = regexp.MustCompile(`^/music/search.*`)
@@ -636,6 +662,15 @@ func Resolve(ctx Context, plist *spiff.Playlist) (err error) {
 		matches = releasesRegexp.FindStringSubmatch(pathRef)
 		if matches != nil {
 			entries, err = resolveReleaseRef(ctx, matches[1], entries)
+			if err != nil {
+				return err
+			}
+			continue
+		}
+
+		matches = releaseDiscsRegexp.FindStringSubmatch(pathRef)
+		if matches != nil {
+			entries, err = resolveReleaseDiscsRef(ctx, matches[1], matches[2], matches[3], entries)
 			if err != nil {
 				return err
 			}

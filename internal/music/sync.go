@@ -46,6 +46,9 @@ type SyncOptions struct {
 	Artwork  bool
 	Artist   string
 	Resolve  bool
+
+	// Compilations finds the albums within compilations.
+	Compilations bool
 }
 
 func NewSyncOptions() SyncOptions {
@@ -57,6 +60,8 @@ func NewSyncOptions() SyncOptions {
 		Similar:  true,
 		Artwork:  true,
 		Index:    true,
+
+		Compilations: true,
 	}
 }
 
@@ -71,6 +76,13 @@ func NewSyncSimilar() SyncOptions {
 	return SyncOptions{
 		Since:   time.Time{},
 		Similar: true,
+	}
+}
+
+func NewSyncCompilations() SyncOptions {
+	return SyncOptions{
+		Since:        time.Time{},
+		Compilations: true,
 	}
 }
 
@@ -115,6 +127,13 @@ func (m *Music) Sync(ctx context.Context, options SyncOptions) error {
 			}
 			log.Printf("fix track release titles\n")
 			err = m.fixTrackReleaseTitles()
+			if err != nil {
+				return err
+			}
+		}
+		if options.Compilations {
+			log.Printf("sync compilations\n")
+			err = m.syncCompilations()
 			if err != nil {
 				return err
 			}
@@ -204,6 +223,12 @@ func (m *Music) Sync(ctx context.Context, options SyncOptions) error {
 				if err != nil {
 					return err
 				}
+			}
+		}
+		if options.Compilations {
+			err = m.syncCompilationsFor(artists)
+			if err != nil {
+				return err
 			}
 		}
 		if options.Popular {
@@ -1626,6 +1651,7 @@ func (m *Music) SyncCovers(c client.Getter) error {
 func (m *Music) syncCoversFor(client client.Getter, artists []Artist) error {
 	for _, a := range artists {
 		releases := m.ArtistReleases(a)
+		releases = append(releases, m.artistCompilationAlbumReleases(a)...)
 		for _, r := range releases {
 			img := CoverArtArchiveImage(r)
 			if img != "" {

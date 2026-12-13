@@ -173,6 +173,10 @@ func syncMusicSimilar(ctx context.Context, config *config.Config, mediaConfig *c
 	return syncWithOptions(ctx, mediaConfig, music.NewSyncSimilar())
 }
 
+func syncMusicCompilations(ctx context.Context, config *config.Config, mediaConfig *config.Config) error {
+	return syncWithOptions(ctx, mediaConfig, music.NewSyncCompilations())
+}
+
 func syncMusicCovers(ctx context.Context, config *config.Config, mediaConfig *config.Config) error {
 	m := music.NewMusic(mediaConfig)
 	err := m.Open(ctx)
@@ -457,6 +461,8 @@ func Job(ctx context.Context, config *config.Config, name string) error {
 			syncFilmDurations(ctx, config, mediaConfig)
 			syncTVDurations(ctx, config, mediaConfig)
 			syncMusicDurations(ctx, config, mediaConfig)
+		case "compilations":
+			syncMusicCompilations(ctx, config, mediaConfig)
 		case "covers":
 			syncMusicCovers(ctx, config, mediaConfig)
 		case "fanart":

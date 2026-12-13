@@ -207,6 +207,16 @@ type Release struct {
 	Popular    []model.Track
 	Similar    []model.Release
 	Background string
+	Albums     []CompilationAlbum `json:",omitempty"` // albums within a compilation
+}
+
+// CompilationAlbum is an album within a compilation: the discs it spans and
+// the release they matched, which gives its name, year and cover (from its
+// artwork flags, like any release in a list).
+type CompilationAlbum struct {
+	Disc      int // first disc in the compilation
+	DiscCount int
+	Release   model.Release
 }
 
 type Search struct {

@@ -1,3 +1,28 @@
+## Unreleased
+
+- music: compilations unpack into albums. Sync checks each multi-disc
+  compilation you own and matches its discs to the artist's albums and EPs
+  by name and exact track count, so Anno Domini's "Tyr" disc is TYR (1990).
+  Same-named discs in a row are one album (Long Road Out of Eden CD1 and
+  CD2), mono and stereo on one disc count as one, and DVD and DVD-Audio
+  discs are left out. A disc that matches nothing stays part of the
+  compilation. Among an album's releases, the one a disc names ("Cross
+  Purposes (2024 remaster)") comes first, then CD and digital releases
+  before vinyl
+- api: GET /api/releases/{id} has Albums for a compilation: each album's
+  first disc, its disc count and the release it matched, whose artwork
+  flags give its cover. Older apps ignore it
+- sync: a compilations step after releases, and a "compilations" job to
+  rerun it alone. Matched releases join the artwork check and the cover
+  prefetch
+- web: a compilation's page has an Albums row, and each album's first disc
+  heading has Play, Shuffle and Add to queue for that album. An album's
+  later discs say which disc of it they are, and each disc has Play disc. A
+  track plays on to the end of its album, not into the next one
+- playlists: /music/releases/{id}/discs/{disc}/tracks and
+  /music/releases/{id}/discs/{first}-{last}/tracks play some of a release's
+  discs
+
 ## 0.33.3
 
 - activity: a compilation's plays count for each track's own artist in Top

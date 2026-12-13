@@ -120,6 +120,17 @@ type Media struct {
 	TrackCount int
 }
 
+// CompilationAlbum is an album within a compilation: discs of one stored
+// release that are another stored release, matched by name and track count.
+// Sync replaces a compilation's rows each time it checks it.
+type CompilationAlbum struct {
+	gorm.Model
+	REID      string `gorm:"index:idx_compilation_albums_re_id"` // the compilation
+	Disc      int    // first disc in the compilation
+	DiscCount int    // discs it spans: 2 for Long Road Out of Eden
+	AlbumREID string // the matched release
+}
+
 // Setlist is a setlist.fm setlist cached for a short time, as the setlist.fm
 // terms allow, so opening a show or playing it again doesn't fetch it again.
 // Data is the setlist as setlist.fm returned it. Rows older than the cache

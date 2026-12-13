@@ -712,6 +712,55 @@ a.tile:visited {
     opacity: 0.7;
 }
 
+/* a compilation's disc heading, with Play disc */
+
+.disc-play {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    opacity: 1;
+}
+
+.disc-play .label {
+    opacity: 0.7;
+}
+
+.disc-play a.button {
+    padding: 2px 8px 2px 4px;
+    font-size: 12px;
+}
+
+.disc-play a.button img {
+    width: 16px;
+    height: 16px;
+}
+
+/* a compilation's album under its disc heading: name, year and buttons */
+
+.disc-album {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0.2em 0 0.4em 8px;
+}
+
+.disc-album .name {
+    font-weight: 600;
+    margin-right: 6px;
+}
+
+.disc-album a.button {
+    padding: 3px 10px 3px 6px;
+    font-size: 13px;
+}
+
+.disc-album a.button img {
+    width: 18px;
+    height: 18px;
+}
+
 /* people and artists in a list: round photo or initial, name, detail */
 
 .rows {

@@ -31,6 +31,7 @@ var (
 	ErrInvalidCode          = errors.New("invalid code")
 	ErrNotFound             = errors.New("not found")
 	ErrInvalidOffset        = errors.New("invalid offset")
+	ErrInvalidDiscs         = errors.New("invalid discs")
 	ErrAccessDenied         = errors.New("access denied")
 	ErrAccessDeniedRedirect = errors.New("access denied with redirect")
 	ErrMissingToken         = errors.New("missing token")

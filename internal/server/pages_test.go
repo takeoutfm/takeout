@@ -30,6 +30,7 @@ import (
 
 	"takeoutfm.dev/takeout/lib/gorm"
 	"takeoutfm.dev/takeout/model"
+	"takeoutfm.dev/takeout/view"
 )
 
 // pageMux serves all pages with the test context, without auth.
@@ -184,6 +185,103 @@ func TestPageTemplates(t *testing.T) {
 		if tmpl.Lookup(p.temp) == nil {
 			t.Errorf("missing template %s", p.temp)
 		}
+	}
+}
+
+func TestCompilationTemplateFuncs(t *testing.T) {
+	funcs := doFuncMap()
+	discsref := funcs["discsref"].(func(model.Release, int, int) string)
+	r := model.Release{Model: gorm.Model{ID: 7}}
+	if got := discsref(r, 2, 1); got != "/music/releases/7/discs/2/tracks" {
+		t.Errorf("one disc: %s", got)
+	}
+	if got := discsref(r, 7, 2); got != "/music/releases/7/discs/7-8/tracks" {
+		t.Errorf("two discs: %s", got)
+	}
+
+	discalbum := funcs["discalbum"].(func([]view.CompilationAlbum, int) *view.CompilationAlbum)
+	albums := []view.CompilationAlbum{{Disc: 2, DiscCount: 1}, {Disc: 7, DiscCount: 2}}
+	for disc, want := range map[int]int{1: 0, 2: 2, 3: 0, 7: 7, 8: 7, 9: 0} {
+		a := discalbum(albums, disc)
+		if (a == nil && want != 0) || (a != nil && a.Disc != want) {
+			t.Errorf("disc %d: got %v, want album at %d", disc, a, want)
+		}
+	}
+
+	albumcover := funcs["albumcover"].(func(view.CompilationAlbum, model.Release) string)
+	comp := model.Release{REID: "comp", Artwork: true, FrontArtwork: true}
+	with := view.CompilationAlbum{Release: model.Release{REID: "tyr", Artwork: true, FrontArtwork: true}}
+	without := view.CompilationAlbum{Release: model.Release{REID: "tyr"}}
+	if got := albumcover(with, comp); got != "/img/mb/re/tyr/front" {
+		t.Errorf("album cover: %s", got)
+	}
+	if got := albumcover(without, comp); got != "/img/mb/re/comp/front" {
+		t.Errorf("compilation cover: %s", got)
+	}
+}
+
+// A compilation with albums: an Albums row, and a track list per album (or
+// per disc that isn't one), each playing its own discs.
+func TestCompilationReleaseTemplate(t *testing.T) {
+	ctx := NewTestContext(t)
+	comp := model.Release{Model: gorm.Model{ID: 9}, Name: "Legacy", DiscCount: 4, SecondaryType: "Compilation"}
+	track := func(disc, num int, media string) model.Track {
+		return model.Track{Model: gorm.Model{ID: uint(disc*100 + num)}, DiscNum: disc, TrackNum: num,
+			Title: "t", MediaTitle: media}
+	}
+	v := &view.Release{
+		Release: comp,
+		Tracks: []model.Track{
+			track(1, 1, "Eagles"), track(1, 2, "Eagles"),
+			track(2, 1, "Long Road Out of Eden CD1"), track(3, 1, "Long Road Out of Eden CD2"),
+			track(4, 1, "Singles and B-Sides"),
+		},
+		Albums: []view.CompilationAlbum{
+			{Disc: 1, DiscCount: 1, Release: model.Release{Name: "Eagles"}},
+			{Disc: 2, DiscCount: 2, Release: model.Release{Name: "Long Road Out of Eden"}},
+		},
+	}
+	var buf bytes.Buffer
+	if err := ctx.Template().ExecuteTemplate(&buf, "release.html", v); err != nil {
+		t.Fatal(err)
+	}
+	html := buf.String()
+	lists := regexp.MustCompile(`<ol class="tracks" data-list-ref="([^"]+)">`).FindAllStringSubmatch(html, -1)
+	var refs []string
+	for _, l := range lists {
+		refs = append(refs, l[1])
+	}
+	want := []string{
+		"/music/releases/9/discs/1/tracks",
+		"/music/releases/9/discs/2-3/tracks",
+		"/music/releases/9/discs/4/tracks",
+	}
+	if strings.Join(refs, " ") != strings.Join(want, " ") {
+		t.Errorf("lists %v, want %v", refs, want)
+	}
+	if strings.Count(html, "<ol") != strings.Count(html, "</ol>") {
+		t.Error("unbalanced lists")
+	}
+	// two album headings, and one for Long Road's second disc
+	if strings.Count(html, `class="disc-album"`) != 3 || !strings.Contains(html, "<h2>Albums</h2>") {
+		t.Error("expect the Albums row and three album headings")
+	}
+	if !regexp.MustCompile(`Long Road Out of Eden[^<]*disc 2 of 2`).MatchString(html) {
+		t.Error("expect Long Road's second disc heading")
+	}
+	// Play disc on every disc but the one-disc album (Eagles)
+	plays := regexp.MustCompile(`data-ref="([^"]+)" title="Play disc`).FindAllStringSubmatch(html, -1)
+	var discs []string
+	for _, p := range plays {
+		discs = append(discs, p[1])
+	}
+	want = []string{
+		"/music/releases/9/discs/2/tracks",
+		"/music/releases/9/discs/3/tracks",
+		"/music/releases/9/discs/4/tracks",
+	}
+	if strings.Join(discs, " ") != strings.Join(want, " ") {
+		t.Errorf("play disc %v, want %v", discs, want)
 	}
 }
 

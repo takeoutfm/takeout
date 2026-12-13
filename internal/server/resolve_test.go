@@ -159,6 +159,47 @@ func TestResolveReleaseRef(t *testing.T) {
 	}
 }
 
+func TestReleaseDiscsRegexp(t *testing.T) {
+	for ref, want := range map[string][]string{
+		"/music/releases/5/discs/2/tracks":   {"5", "2", ""},
+		"/music/releases/5/discs/7-8/tracks": {"5", "7", "8"},
+		"/music/releases/5/discs/x/tracks":   nil,
+		"/music/releases/5/discs/2-/tracks":  nil,
+		"/music/releases/5/tracks":           nil,
+	} {
+		m := releaseDiscsRegexp.FindStringSubmatch(ref)
+		if want == nil {
+			if m != nil {
+				t.Errorf("%s: matched %v", ref, m)
+			}
+			continue
+		}
+		if m == nil || m[1] != want[0] || m[2] != want[1] || m[3] != want[2] {
+			t.Errorf("%s: got %v, want %v", ref, m, want)
+		}
+	}
+}
+
+func TestResolveReleaseDiscsRef(t *testing.T) {
+	ctx := NewTestContext(t)
+
+	// the test release has one track, on disc 0
+	entries, err := resolveReleaseDiscsRef(ctx, TestReleaseID, "0", "", nil)
+	if err != nil || len(entries) != 1 {
+		t.Errorf("disc 0: %d entries, %v", len(entries), err)
+	}
+	entries, err = resolveReleaseDiscsRef(ctx, TestReleaseID, "1", "3", nil)
+	if err != nil || len(entries) != 0 {
+		t.Errorf("discs 1-3: %d entries, %v", len(entries), err)
+	}
+	if _, err = resolveReleaseDiscsRef(ctx, TestReleaseID, "3", "2", nil); err == nil {
+		t.Error("expect error for discs 3-2")
+	}
+	if _, err = resolveReleaseDiscsRef(ctx, "foo", "1", "", nil); err == nil {
+		t.Error("expect release error")
+	}
+}
+
 func TestResolveTrackRef(t *testing.T) {
 	ctx := NewTestContext(t)
 

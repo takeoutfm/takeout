@@ -175,6 +175,37 @@ func doFuncMap() template.FuncMap {
 		"cover": func(o any) string {
 			return music.CoverSmall(o)
 		},
+		// the playlist ref for some of a release's discs: an album within a
+		// compilation, or one disc
+		"discsref": func(r model.Release, first, count int) string {
+			if count > 1 {
+				return fmt.Sprintf("/music/releases/%d/discs/%d-%d/tracks", r.ID, first, first+count-1)
+			}
+			return fmt.Sprintf("/music/releases/%d/discs/%d/tracks", r.ID, first)
+		},
+		// the compilation album a disc belongs to, or nil
+		"discalbum": func(albums []view.CompilationAlbum, disc int) *view.CompilationAlbum {
+			for i := range albums {
+				a := &albums[i]
+				if disc >= a.Disc && disc < a.Disc+a.DiscCount {
+					return a
+				}
+			}
+			return nil
+		},
+		// a disc's number within its compilation album: 2 for the album's
+		// second disc
+		"albumdisc": func(a *view.CompilationAlbum, disc int) int {
+			return disc - a.Disc + 1
+		},
+		// a compilation album's cover, else the compilation's
+		"albumcover": func(a view.CompilationAlbum, compilation model.Release) string {
+			r := a.Release
+			if r.Artwork && (r.FrontArtwork || r.OtherArtwork != "") {
+				return music.CoverSmall(r)
+			}
+			return music.CoverSmall(compilation)
+		},
 		"image": func(o any) string {
 			var img string
 			switch o.(type) {

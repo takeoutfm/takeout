@@ -170,7 +170,34 @@ func ReleaseView(ctx Context, release model.Release) *Release {
 	view.Similar = m.SimilarReleases(view.Artist, release)
 	view.Image = music.CoverSmall(release)
 	view.Background = m.ArtistBackground(view.Artist)
+	view.Albums = compilationAlbums(m, release)
 	return view
+}
+
+// compilationAlbums are the albums sync found within a compilation, each with
+// the release it matched. Other releases have none and cost no query.
+func compilationAlbums(m *music.Music, release model.Release) []CompilationAlbum {
+	if release.SecondaryType != "Compilation" || release.DiscCount < 2 {
+		return nil
+	}
+	albums := m.CompilationAlbums(release)
+	if len(albums) == 0 {
+		return nil
+	}
+	releases := m.CompilationAlbumReleases(release)
+	var result []CompilationAlbum
+	for _, a := range albums {
+		r, ok := releases[a.AlbumREID]
+		if !ok {
+			continue // gone since the last sync
+		}
+		result = append(result, CompilationAlbum{
+			Disc:      a.Disc,
+			DiscCount: a.DiscCount,
+			Release:   r,
+		})
+	}
+	return result
 }
 
 func SearchView(ctx Context, query string) *Search {

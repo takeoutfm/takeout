@@ -57,7 +57,7 @@ func (m *Music) openDB() (err error) {
 		return
 	}
 
-	m.db.AutoMigrate(&Artist{}, &ArtistBackground{}, &ArtistImage{}, &ArtistTag{}, &Media{}, &Playlist{},
+	m.db.AutoMigrate(&Artist{}, &ArtistBackground{}, &ArtistImage{}, &ArtistTag{}, &CompilationAlbum{}, &Media{}, &Playlist{},
 		&Popular{}, &Similar{}, &Release{}, &Setlist{}, &Track{})
 	return
 }
@@ -471,7 +471,8 @@ func (m *Music) updateArtwork(r *Release) error {
 // select count(*) from releases where artwork = false and re_id in (select distinct re_id from tracks);
 func (m *Music) releasesWithoutArtwork() []Release {
 	var releases []Release
-	m.db.Where("artwork is false and re_id in (select distinct re_id from tracks)").
+	m.db.Where("artwork is false and (re_id in (select distinct re_id from tracks)" +
+		" or re_id in (select album_re_id from compilation_albums))").
 		Find(&releases)
 	return releases
 }
@@ -1122,6 +1123,82 @@ func (m *Music) deletePopularFor(artist string) error {
 
 func (m *Music) deleteSimilarFor(artist string) error {
 	return m.db.Unscoped().Where("artist = ?", artist).Delete(Similar{}).Error
+}
+
+// Owned multi-disc compilations by an artist: the releases sync checks for albums.
+func (m *Music) artistCompilations(a Artist) []Release {
+	var releases []Release
+	m.db.Where("artist = ? and secondary_type = 'Compilation' and disc_count > 1"+
+		" and re_id in (select distinct re_id from tracks)", a.Name).Find(&releases)
+	return releases
+}
+
+// The artist's albums and EPs, of any secondary type (live, soundtrack,
+// compilation, remix…), whose release group has an official release, other
+// than the compilation's own group. Every release counts, owned or not. A disc
+// matches one only by name and exact track count.
+func compilationCandidateScope(a Artist, rgid string) func(*gorm.DB) *gorm.DB {
+	return func(db *gorm.DB) *gorm.DB {
+		return db.Where("releases.artist = ? and releases.type in ('Album', 'EP')"+
+			" and releases.rg_id != ? and exists (select 1 from releases r2"+
+			" where r2.rg_id = releases.rg_id and r2.status = 'Official')", a.Name, rgid)
+	}
+}
+
+func (m *Music) compilationCandidates(a Artist, rgid string) []Release {
+	var releases []Release
+	m.db.Scopes(compilationCandidateScope(a, rgid)).Find(&releases)
+	return releases
+}
+
+// The media of every compilation candidate, in one query.
+func (m *Music) compilationCandidateMedia(a Artist, rgid string) []Media {
+	var media []Media
+	m.db.Joins("inner join releases on releases.re_id = media.re_id").
+		Scopes(compilationCandidateScope(a, rgid)).
+		Order("media.re_id, media.position").Find(&media)
+	return media
+}
+
+// The albums found within a compilation, in disc order.
+func (m *Music) CompilationAlbums(release Release) []CompilationAlbum {
+	var albums []CompilationAlbum
+	m.db.Where("re_id = ?", release.REID).Order("disc").Find(&albums)
+	return albums
+}
+
+func (m *Music) createCompilationAlbum(c *CompilationAlbum) error {
+	return m.db.Create(c).Error
+}
+
+func (m *Music) deleteCompilationAlbums(reid string) error {
+	return m.db.Unscoped().Where("re_id = ?", reid).Delete(CompilationAlbum{}).Error
+}
+
+// The releases matched as albums within the artist's compilations, for their covers.
+func (m *Music) artistCompilationAlbumReleases(a Artist) []Release {
+	var releases []Release
+	m.db.Where("re_id in (select album_re_id from compilation_albums where re_id in"+
+		" (select re_id from releases where artist = ?))", a.Name).Find(&releases)
+	return releases
+}
+
+// The releases matched as albums within a compilation, by REID.
+func (m *Music) CompilationAlbumReleases(c Release) map[string]Release {
+	var releases []Release
+	m.db.Where("re_id in (select album_re_id from compilation_albums where re_id = ?)", c.REID).
+		Find(&releases)
+	result := make(map[string]Release, len(releases))
+	for _, r := range releases {
+		result[r.REID] = r
+	}
+	return result
+}
+
+// Drop the albums of compilations no longer owned.
+func (m *Music) deleteUnownedCompilationAlbums() error {
+	return m.db.Exec("delete from compilation_albums" +
+		" where re_id not in (select distinct re_id from tracks)").Error
 }
 
 func (m *Music) updateArtist(a *Artist) error {
