@@ -1,4 +1,4 @@
-## Unreleased
+## 0.34.0
 
 - music: compilations unpack into albums. Sync checks each multi-disc
   compilation you own and matches its discs to the artist's albums and EPs
