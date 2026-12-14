@@ -105,6 +105,52 @@ func addTrackEntries(ctx Context, tracks []model.Track, entries []spiff.Entry) [
 	return entries
 }
 
+// albumCover is a compilation album's own cover (music.CoverSmall of its release, when that
+// release has front or other artwork), or "" when it has none and the compilation's stands in. Never music.TrackCover: that caches
+// by the track's REID, which is the compilation's.
+func albumCover(a view.CompilationAlbum) string {
+	r := a.Release
+	if r.Artwork && (r.FrontArtwork || r.OtherArtwork != "") {
+		return music.CoverSmall(r)
+	}
+	return ""
+}
+
+// albumImages maps a compilation's discs to their album's cover. Nil (every track its own
+// release's cover) for anything that isn't a compilation with albums.
+func albumImages(albums []view.CompilationAlbum) map[int]string {
+	var images map[int]string
+	for _, a := range albums {
+		cover := albumCover(a)
+		if cover == "" {
+			continue
+		}
+		if images == nil {
+			images = make(map[int]string)
+		}
+		for d := a.Disc; d < a.Disc+a.DiscCount; d++ {
+			images[d] = cover
+		}
+	}
+	return images
+}
+
+// addCompilationTrackEntries is addTrackEntries for a compilation's tracks, where a track on
+// an album's disc shows that album's cover instead of the compilation's. A disc outside every
+// album, or an album with no artwork of its own, keeps the compilation's cover.
+func addCompilationTrackEntries(ctx Context, albums []view.CompilationAlbum, tracks []model.Track,
+	entries []spiff.Entry) []spiff.Entry {
+	images := albumImages(albums)
+	for _, t := range tracks {
+		e := trackEntry(ctx, t)
+		if image, ok := images[t.DiscNum]; ok {
+			e.Image = image
+		}
+		entries = append(entries, e)
+	}
+	return entries
+}
+
 func addMovieEntries(ctx Context, movies []model.Movie, entries []spiff.Entry) []spiff.Entry {
 	for _, m := range movies {
 		entries = append(entries, movieEntry(ctx, m))
@@ -181,8 +227,11 @@ func resolveReleaseRef(ctx Context, id string, entries []spiff.Entry) ([]spiff.E
 		return entries, err
 	}
 	rv := ReleaseView(ctx, release)
-	tracks := rv.Tracks
-	entries = addTrackEntries(ctx, tracks, entries)
+	if len(rv.Albums) > 0 {
+		entries = addCompilationTrackEntries(ctx, rv.Albums, rv.Tracks, entries)
+	} else {
+		entries = addTrackEntries(ctx, rv.Tracks, entries)
+	}
 	return entries, nil
 }
 
@@ -207,7 +256,11 @@ func resolveReleaseDiscsRef(ctx Context, id, first, last string, entries []spiff
 			tracks = append(tracks, t)
 		}
 	}
-	entries = addTrackEntries(ctx, tracks, entries)
+	if albums := compilationAlbums(ctx.Music(), release); len(albums) > 0 {
+		entries = addCompilationTrackEntries(ctx, albums, tracks, entries)
+	} else {
+		entries = addTrackEntries(ctx, tracks, entries)
+	}
 	return entries, nil
 }
 
@@ -844,7 +897,11 @@ func ResolveReleasePlaylist(ctx Context, v *view.Release, path string) *spiff.Pl
 	plist.Spiff.Image = v.Image
 	plist.Spiff.Background = v.Background
 	plist.Spiff.Date = date.FormatJson(v.Release.Date)
-	plist.Spiff.Entries = addTrackEntries(ctx, v.Tracks, plist.Spiff.Entries)
+	if len(v.Albums) > 0 {
+		plist.Spiff.Entries = addCompilationTrackEntries(ctx, v.Albums, v.Tracks, plist.Spiff.Entries)
+	} else {
+		plist.Spiff.Entries = addTrackEntries(ctx, v.Tracks, plist.Spiff.Entries)
+	}
 	return plist
 }
 

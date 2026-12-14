@@ -200,9 +200,8 @@ func doFuncMap() template.FuncMap {
 		},
 		// a compilation album's cover, else the compilation's
 		"albumcover": func(a view.CompilationAlbum, compilation model.Release) string {
-			r := a.Release
-			if r.Artwork && (r.FrontArtwork || r.OtherArtwork != "") {
-				return music.CoverSmall(r)
+			if cover := albumCover(a); cover != "" {
+				return cover
 			}
 			return music.CoverSmall(compilation)
 		},

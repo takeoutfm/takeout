@@ -23,6 +23,7 @@ import (
 	"takeoutfm.dev/takeout/internal/radio"
 	"takeoutfm.dev/takeout/model"
 	"takeoutfm.dev/takeout/spiff"
+	"takeoutfm.dev/takeout/view"
 )
 
 func TestTrackEntry(t *testing.T) {
@@ -386,3 +387,31 @@ func TestResolveTrackPlaylist(t *testing.T) {
 }
 
 // TODO incomplete
+
+func TestAlbumImages(t *testing.T) {
+	if images := albumImages(nil); images != nil {
+		t.Errorf("no albums: %v", images)
+	}
+	albums := []view.CompilationAlbum{
+		{Disc: 1, DiscCount: 1, Release: model.Release{REID: "front", Artwork: true, FrontArtwork: true}},
+		{Disc: 2, DiscCount: 2, Release: model.Release{REID: "other", Artwork: true, OtherArtwork: "123"}},
+		{Disc: 4, DiscCount: 1, Release: model.Release{REID: "none"}},
+	}
+	images := albumImages(albums)
+	want := map[int]string{
+		1: "/img/mb/re/front/front",
+		2: "/img/mb/re/other/123",
+		3: "/img/mb/re/other/123",
+	}
+	if len(images) != len(want) {
+		t.Errorf("images: got %v, want %v", images, want)
+	}
+	for disc, cover := range want {
+		if images[disc] != cover {
+			t.Errorf("disc %d: got %q, want %q", disc, images[disc], cover)
+		}
+	}
+	if _, ok := images[4]; ok {
+		t.Errorf("disc 4 has no cover of its own: %v", images)
+	}
+}
