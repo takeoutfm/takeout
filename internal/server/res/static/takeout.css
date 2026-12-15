@@ -736,29 +736,14 @@ a.tile:visited {
     height: 16px;
 }
 
-/* a compilation's album under its disc heading: name, year and buttons */
+/* a compilation's album under its disc heading: name and year */
 
 .disc-album {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
     margin: 0.2em 0 0.4em 8px;
 }
 
 .disc-album .name {
     font-weight: 600;
-    margin-right: 6px;
-}
-
-.disc-album a.button {
-    padding: 3px 10px 3px 6px;
-    font-size: 13px;
-}
-
-.disc-album a.button img {
-    width: 18px;
-    height: 18px;
 }
 
 /* people and artists in a list: round photo or initial, name, detail */

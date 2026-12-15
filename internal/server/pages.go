@@ -132,6 +132,7 @@ var pages = map[string]page{
 		}
 		return ReleaseView(ctx, release), release.Name, nil
 	}},
+	"GET /releases/{id}/discs/{disc}": {"compilation-album.html", "artists", compilationAlbumPageView},
 	"GET /radio": {"radio.html", "radio", func(ctx Context, r *http.Request) (any, string, error) {
 		return RadioView(ctx), "Radio", nil
 	}},
@@ -228,6 +229,69 @@ var pages = map[string]page{
 func activityPage(ctx Context, interval string) (any, string, error) {
 	d := date.NewInterval(time.Now(), interval)
 	return TrackStatsView(ctx, interval, d), "Activity", nil
+}
+
+// compilationAlbumPage is one album within a compilation (compilation-album.html):
+// made from the compilation's discs, as the matched release usually isn't in the
+// library.
+type compilationAlbumPage struct {
+	Compilation model.Release
+	Artist      model.Artist
+	Album       *view.CompilationAlbum
+	Tracks      []model.Track
+}
+
+// /releases/{id}/discs/{disc}: the album starting at that disc of a compilation.
+// Not found when no album starts there, such as after a later sync no longer
+// finds it.
+func compilationAlbumPageView(ctx Context, r *http.Request) (any, string, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, "", err
+	}
+	disc, err := strconv.Atoi(r.PathValue("disc"))
+	if err != nil || disc <= 0 {
+		return nil, "", ErrNotFound
+	}
+	m := ctx.Music()
+	release, err := m.LookupRelease(id)
+	if err != nil {
+		return nil, "", ErrNotFound
+	}
+	album := albumAt(compilationAlbums(m, release), disc)
+	if album == nil {
+		return nil, "", ErrNotFound
+	}
+	page := &compilationAlbumPage{
+		Compilation: release,
+		Album:       album,
+		Tracks:      albumTracks(album, ctx.FindReleaseTracks(release)),
+	}
+	if artist, err := m.Artist(release.Artist); err == nil {
+		page.Artist = artist
+	}
+	return page, album.Release.Name, nil
+}
+
+// albumAt is the album that starts at disc, or nil.
+func albumAt(albums []view.CompilationAlbum, disc int) *view.CompilationAlbum {
+	for i := range albums {
+		if albums[i].Disc == disc {
+			return &albums[i]
+		}
+	}
+	return nil
+}
+
+// albumTracks are a compilation's tracks on an album's discs.
+func albumTracks(a *view.CompilationAlbum, tracks []model.Track) []model.Track {
+	var result []model.Track
+	for _, t := range tracks {
+		if t.DiscNum >= a.Disc && t.DiscNum < a.Disc+a.DiscCount {
+			result = append(result, t)
+		}
+	}
+	return result
 }
 
 func pathID(r *http.Request) (int, error) {

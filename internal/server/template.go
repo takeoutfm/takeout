@@ -25,6 +25,8 @@ import (
 
 	"io/fs"
 	"net/url"
+	"regexp"
+	"strings"
 
 	"takeoutfm.dev/takeout/internal/config"
 	"takeoutfm.dev/takeout/internal/film"
@@ -198,6 +200,8 @@ func doFuncMap() template.FuncMap {
 		"albumdisc": func(a *view.CompilationAlbum, disc int) int {
 			return disc - a.Disc + 1
 		},
+		// whether a disc's heading names its compilation album
+		"namesalbum": namesAlbum,
 		// a compilation album's cover, else the compilation's
 		"albumcover": func(a view.CompilationAlbum, compilation model.Release) string {
 			if cover := albumCover(a); cover != "" {
@@ -279,4 +283,31 @@ func doFuncMap() template.FuncMap {
 			return img
 		},
 	}
+}
+
+var (
+	trailingBrackets = regexp.MustCompile(`\s*[(\[][^()\[\]]*[)\]]\s*$`)
+	trailingDisc     = regexp.MustCompile(`(?i)\s*[-–:,]?\s*\b(cd|disc|disk)\s*\d+$`)
+	spaces           = regexp.MustCompile(`\s+`)
+)
+
+// namesAlbum is whether a disc titled discTitle names the compilation album
+// albumName, so the disc's heading carries the album: no title, or the same name
+// ignoring case, spacing, a trailing "(…)" or "[…]" ("Tyr (2024 remaster)") and a
+// trailing disc number ("Long Road Out of Eden CD1"). The apps' namesAlbum is the
+// same rule.
+func namesAlbum(discTitle, albumName string) bool {
+	return strings.TrimSpace(discTitle) == "" || bareName(discTitle) == bareName(albumName)
+}
+
+func bareName(name string) string {
+	s := strings.TrimSpace(name)
+	for {
+		t := trailingDisc.ReplaceAllString(trailingBrackets.ReplaceAllString(s, ""), "")
+		if t == s || t == "" {
+			break
+		}
+		s = t
+	}
+	return strings.ToLower(spaces.ReplaceAllString(s, " "))
 }

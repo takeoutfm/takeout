@@ -27,6 +27,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"takeoutfm.dev/takeout/lib/gorm"
 	"takeoutfm.dev/takeout/model"
@@ -224,21 +225,24 @@ func TestCompilationTemplateFuncs(t *testing.T) {
 // per disc that isn't one), each playing its own discs.
 func TestCompilationReleaseTemplate(t *testing.T) {
 	ctx := NewTestContext(t)
-	comp := model.Release{Model: gorm.Model{ID: 9}, Name: "Legacy", DiscCount: 4, SecondaryType: "Compilation"}
+	comp := model.Release{Model: gorm.Model{ID: 9}, Name: "Legacy", DiscCount: 5, SecondaryType: "Compilation"}
 	track := func(disc, num int, media string) model.Track {
 		return model.Track{Model: gorm.Model{ID: uint(disc*100 + num)}, DiscNum: disc, TrackNum: num,
 			Title: "t", MediaTitle: media}
 	}
+	year := func(y int) time.Time { return time.Date(y, 1, 1, 0, 0, 0, 0, time.UTC) }
 	v := &view.Release{
 		Release: comp,
 		Tracks: []model.Track{
 			track(1, 1, "Eagles"), track(1, 2, "Eagles"),
 			track(2, 1, "Long Road Out of Eden CD1"), track(3, 1, "Long Road Out of Eden CD2"),
 			track(4, 1, "Singles and B-Sides"),
+			track(5, 1, "Live at the Forum"),
 		},
 		Albums: []view.CompilationAlbum{
-			{Disc: 1, DiscCount: 1, Release: model.Release{Name: "Eagles"}},
-			{Disc: 2, DiscCount: 2, Release: model.Release{Name: "Long Road Out of Eden"}},
+			{Disc: 1, DiscCount: 1, Release: model.Release{Name: "Eagles", Date: year(1972)}},
+			{Disc: 2, DiscCount: 2, Release: model.Release{Name: "Long Road Out of Eden", Date: year(2007)}},
+			{Disc: 5, DiscCount: 1, Release: model.Release{Name: "Hotel California", Date: year(1976)}},
 		},
 	}
 	var buf bytes.Buffer
@@ -246,42 +250,118 @@ func TestCompilationReleaseTemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := buf.String()
-	lists := regexp.MustCompile(`<ol class="tracks" data-list-ref="([^"]+)">`).FindAllStringSubmatch(html, -1)
-	var refs []string
-	for _, l := range lists {
-		refs = append(refs, l[1])
+	matches := func(re string) string {
+		var all []string
+		for _, m := range regexp.MustCompile(re).FindAllStringSubmatch(html, -1) {
+			all = append(all, m[1])
+		}
+		return strings.Join(all, " ")
 	}
-	want := []string{
-		"/music/releases/9/discs/1/tracks",
-		"/music/releases/9/discs/2-3/tracks",
-		"/music/releases/9/discs/4/tracks",
-	}
-	if strings.Join(refs, " ") != strings.Join(want, " ") {
-		t.Errorf("lists %v, want %v", refs, want)
+	// a list per album, or per disc that isn't one
+	if got, want := matches(`<ol class="tracks" data-list-ref="([^"]+)">`),
+		"/music/releases/9/discs/1/tracks /music/releases/9/discs/2-3/tracks "+
+			"/music/releases/9/discs/4/tracks /music/releases/9/discs/5/tracks"; got != want {
+		t.Errorf("lists %s, want %s", got, want)
 	}
 	if strings.Count(html, "<ol") != strings.Count(html, "</ol>") {
 		t.Error("unbalanced lists")
 	}
-	// two album headings, and one for Long Road's second disc
-	if strings.Count(html, `class="disc-album"`) != 3 || !strings.Contains(html, "<h2>Albums</h2>") {
-		t.Error("expect the Albums row and three album headings")
+	// each tile opens its album's page
+	if got, want := matches(`<a class="tile" href="([^"]+)"`),
+		"/releases/9/discs/1 /releases/9/discs/2 /releases/9/discs/5"; got != want {
+		t.Errorf("tiles %s, want %s", got, want)
 	}
-	if !regexp.MustCompile(`Long Road Out of Eden[^<]*disc 2 of 2`).MatchString(html) {
-		t.Error("expect Long Road's second disc heading")
+	// a disc titled with its album says it in the heading
+	for _, heading := range []string{
+		"Disc 1: Eagles &middot; 1972",
+		"Disc 2: Long Road Out of Eden CD1 &middot; disc 1 of 2",
+		"Disc 3: Long Road Out of Eden CD2 &middot; disc 2 of 2",
+		"Disc 5: Live at the Forum<",
+	} {
+		if !strings.Contains(html, heading) {
+			t.Errorf("expect heading %q", heading)
+		}
 	}
-	// Play disc on every disc but the one-disc album (Eagles)
-	plays := regexp.MustCompile(`data-ref="([^"]+)" title="Play disc`).FindAllStringSubmatch(html, -1)
-	var discs []string
-	for _, p := range plays {
-		discs = append(discs, p[1])
+	// only a differently titled disc has the album's line
+	if got := matches(`<span class="name">([^<]+)</span>`); got != "Hotel California &middot; 1976" {
+		t.Errorf("album lines %q", got)
 	}
-	want = []string{
-		"/music/releases/9/discs/2/tracks",
-		"/music/releases/9/discs/3/tracks",
-		"/music/releases/9/discs/4/tracks",
+	// Play disc only on the disc outside every album; Play, Shuffle and Add
+	// to queue only for the whole compilation
+	if got := matches(`data-ref="([^"]+)" title="Play disc`); got != "/music/releases/9/discs/4/tracks" {
+		t.Errorf("play disc %s", got)
 	}
-	if strings.Join(discs, " ") != strings.Join(want, " ") {
-		t.Errorf("play disc %v, want %v", discs, want)
+	if strings.Count(html, "data-shuffle") != 1 {
+		t.Error("expect one Shuffle, the compilation's")
+	}
+}
+
+func TestCompilationAlbumTemplate(t *testing.T) {
+	ctx := NewTestContext(t)
+	page := &compilationAlbumPage{
+		Compilation: model.Release{Model: gorm.Model{ID: 9}, Name: "Legacy", DiscCount: 5, SecondaryType: "Compilation"},
+		Artist:      model.Artist{Model: gorm.Model{ID: 3}, Name: "Eagles"},
+		Album:       &view.CompilationAlbum{Disc: 2, DiscCount: 2, Release: model.Release{Name: "Long Road Out of Eden"}},
+		Tracks: []model.Track{
+			{Model: gorm.Model{ID: 201}, DiscNum: 2, TrackNum: 1, Title: "a", MediaTitle: "Long Road Out of Eden CD1"},
+			{Model: gorm.Model{ID: 301}, DiscNum: 3, TrackNum: 1, Title: "b", MediaTitle: "Bonus"},
+		},
+	}
+	var buf bytes.Buffer
+	if err := ctx.Template().ExecuteTemplate(&buf, "compilation-album.html", page); err != nil {
+		t.Fatal(err)
+	}
+	html := buf.String()
+	ref := `data-ref="/music/releases/9/discs/2-3/tracks"`
+	if strings.Count(html, ref) != 3 || !strings.Contains(html, `data-list-ref="/music/releases/9/discs/2-3/tracks"`) {
+		t.Error("expect Play, Shuffle, Add to queue and the list on the album's discs")
+	}
+	if !strings.Contains(html, `<h1>Long Road Out of Eden</h1>`) || !strings.Contains(html, `From <a href="/releases/9">Legacy</a>`) {
+		t.Error("expect the album's name and From the compilation")
+	}
+	if !strings.Contains(html, "Disc 1 of 2</li>") || !strings.Contains(html, "Disc 2 of 2: Bonus</li>") {
+		t.Error("expect the album's disc headings")
+	}
+}
+
+func TestNamesAlbum(t *testing.T) {
+	for _, c := range []struct {
+		disc, album string
+		want        bool
+	}{
+		{"", "Tyr", true},
+		{"  ", "Tyr", true},
+		{"Tyr", "TYR", true},
+		{"Tyr (2024 remaster)", "Tyr", true},
+		{"Desperado [Remastered]", "Desperado", true},
+		{"Long Road Out of Eden CD1", "Long Road Out of Eden", true},
+		{"Long Road Out of Eden - Disc 2", "Long Road Out of Eden", true},
+		{"Hotel  California (Live) CD2", "Hotel California", true},
+		{"Live at the Forum", "Hotel California", false},
+		{"Singles and B-Sides", "Eagles", false},
+	} {
+		if got := namesAlbum(c.disc, c.album); got != c.want {
+			t.Errorf("namesAlbum(%q, %q) = %v", c.disc, c.album, got)
+		}
+	}
+}
+
+func TestAlbumAtAndTracks(t *testing.T) {
+	albums := []view.CompilationAlbum{{Disc: 1, DiscCount: 1}, {Disc: 2, DiscCount: 2}}
+	if albumAt(albums, 3) != nil || albumAt(nil, 1) != nil {
+		t.Error("only an album's first disc opens it")
+	}
+	a := albumAt(albums, 2)
+	if a == nil || a.DiscCount != 2 {
+		t.Fatalf("album at 2: %v", a)
+	}
+	var tracks []model.Track
+	for disc := 1; disc <= 4; disc++ {
+		tracks = append(tracks, model.Track{DiscNum: disc})
+	}
+	got := albumTracks(a, tracks)
+	if len(got) != 2 || got[0].DiscNum != 2 || got[1].DiscNum != 3 {
+		t.Errorf("album tracks %v", got)
 	}
 }
 

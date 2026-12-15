@@ -22,11 +22,11 @@
   </div>
 
   {{ if .Albums }}
-  {{/* a compilation's albums: each plays on its own */}}
+  {{/* a compilation's albums: each opens its own page */}}
   <div class="section-head"><h2>Albums</h2></div>
   <div class="tile-row">
     {{ range .Albums }}
-    <a class="tile" href="#" data-playlist="add-ref" data-ref="{{ discsref $.Release .Disc .DiscCount }}" title="Play {{ .Release.Name }}">
+    <a class="tile" href="/releases/{{ $.Release.ID }}/discs/{{ .Disc }}" title="{{ .Release.Name }}">
       <img src="{{ albumcover . $.Release }}" alt="" loading="lazy">
       <div class="tile-title">{{ .Release.Name }}</div>
       <div class="tile-sub">{{ .Release.Date.Year }}</div>
@@ -44,33 +44,22 @@
   {{ if $disc }}</ol>{{ end }}
   <ol class="tracks" data-list-ref="{{ if $album }}{{ discsref $.Release $album.Disc $album.DiscCount }}{{ else }}{{ discsref $.Release .DiscNum 1 }}{{ end }}">
   {{ end }}
-    {{/* each disc plays on its own, unless it's a whole one-disc album */}}
+    {{/* a disc titled with its album's name (or untitled) says the album
+         in its heading; others get the album's line under it. An album's
+         discs play from its page, so only a disc outside every album has
+         Play disc. */}}
+    {{ $named := and $album (namesalbum .MediaTitle $album.Release.Name) }}
     <li class="disc disc-play">
-      <span class="label">Disc {{ .DiscNum }}{{ if .MediaTitle }}: {{ .MediaTitle }}{{ end }}</span>
-      {{ if not (and $album (eq $album.DiscCount 1)) }}
+      <span class="label">Disc {{ .DiscNum }}{{ if $named }}: {{ or .MediaTitle $album.Release.Name }}{{ if gt $album.DiscCount 1 }} &middot; disc {{ albumdisc $album .DiscNum }} of {{ $album.DiscCount }}{{ else }} &middot; {{ $album.Release.Date.Year }}{{ end }}{{ else if .MediaTitle }}: {{ .MediaTitle }}{{ end }}</span>
+      {{ if not $album }}
       <a class="button" href="#" data-playlist="add-ref" data-ref="{{ discsref $.Release .DiscNum 1 }}" title="Play disc {{ .DiscNum }}">
         <img src="/static/play_arrow-white-24dp.svg" alt="">Play disc
       </a>
       {{ end }}
     </li>
-    {{ if and $album (ne $album.Disc .DiscNum) }}
-    {{/* a later disc of an album */}}
+    {{ if and $album (not $named) }}
     <li class="disc-album">
-      <span class="name">{{ $album.Release.Name }} &middot; {{ $album.Release.Date.Year }} &middot; disc {{ albumdisc $album .DiscNum }} of {{ $album.DiscCount }}</span>
-    </li>
-    {{ end }}
-    {{ if and $album (eq $album.Disc .DiscNum) }}
-    <li class="disc-album">
-      <span class="name">{{ $album.Release.Name }} &middot; {{ $album.Release.Date.Year }}{{ if gt $album.DiscCount 1 }} &middot; disc 1 of {{ $album.DiscCount }}{{ end }}</span>
-      <a class="button" href="#" data-playlist="add-ref" data-ref="{{ discsref $.Release $album.Disc $album.DiscCount }}">
-        <img src="/static/play_arrow-white-24dp.svg" alt="">Play
-      </a>
-      <a class="button" href="#" data-playlist="add-ref" data-shuffle data-ref="{{ discsref $.Release $album.Disc $album.DiscCount }}">
-        <img src="/static/shuffle-white-24dp.svg" alt="">Shuffle
-      </a>
-      <a class="button" href="#" data-playlist="append-ref" data-ref="{{ discsref $.Release $album.Disc $album.DiscCount }}">
-        <img src="/static/playlist_add-white-24dp.svg" alt="">Add to queue
-      </a>
+      <span class="name">{{ $album.Release.Name }} &middot; {{ $album.Release.Date.Year }}{{ if gt $album.DiscCount 1 }} &middot; disc {{ albumdisc $album .DiscNum }} of {{ $album.DiscCount }}{{ end }}</span>
     </li>
     {{ end }}
   {{ $disc = .DiscNum }}

@@ -1,0 +1,43 @@
+<div>
+  {{/* one album within a compilation, made from the compilation's discs */}}
+  <div class="page-head">
+    <img class="cover" src="{{ albumcover .Album .Compilation }}" alt="">
+    <div>
+      <h1>{{ .Album.Release.Name }}</h1>
+      <div class="subtitle"><a href="{{.Artist|link}}">{{ .Artist.Name }}</a></div>
+      <div class="muted">{{ .Album.Release.Date.Year }}</div>
+      <div class="muted">From <a href="{{.Compilation|link}}">{{ .Compilation.Name }}</a></div>
+    </div>
+  </div>
+  {{ $ref := discsref .Compilation .Album.Disc .Album.DiscCount }}
+  <div class="actions">
+    <a class="button" href="#" data-playlist="add-ref" data-ref="{{ $ref }}">
+      <img src="/static/play_arrow-white-24dp.svg" alt="">Play
+    </a>
+    <a class="button" href="#" data-playlist="add-ref" data-shuffle data-ref="{{ $ref }}">
+      <img src="/static/shuffle-white-24dp.svg" alt="">Shuffle
+    </a>
+    <a class="button" href="#" data-playlist="append-ref" data-ref="{{ $ref }}">
+      <img src="/static/playlist_add-white-24dp.svg" alt="">Add to queue
+    </a>
+  </div>
+
+  <ol class="tracks" data-list-ref="{{ $ref }}">
+    {{/* an album of several discs heads each: "Disc 2 of 2", with the
+         disc's own title unless it's the album's */}}
+    {{ $disc := 0 }}
+    {{ range .Tracks }}
+    {{ if and (gt $.Album.DiscCount 1) (ne .DiscNum $disc) }}
+    <li class="disc">Disc {{ albumdisc $.Album .DiscNum }} of {{ $.Album.DiscCount }}{{ if not (namesalbum .MediaTitle $.Album.Release.Name) }}: {{ .MediaTitle }}{{ end }}</li>
+    {{ $disc = .DiscNum }}
+    {{ end }}
+    {{ template "album-track" . }}
+    {{ end }}
+  </ol>
+
+  <div class="links">
+    MusicBrainz:
+    <a target="_blank" rel="noopener" href="https://musicbrainz.org/release-group/{{ .Album.Release.RGID }}">release group</a>,
+    <a target="_blank" rel="noopener" href="https://musicbrainz.org/release/{{ .Album.Release.REID }}">release</a>
+  </div>
+</div>
