@@ -1,3 +1,21 @@
+## 0.34.1
+
+- playlists: a compilation's tracks show their album's cover. In the
+  release playlist (GET /api/releases/{id}/playlist), its tracks ref and
+  the disc refs, a track on an album's discs gets that album's cover in
+  place of the compilation's, so the player, the queue and the apps' Play
+  all follow the album that's playing. The playlist's own image and each
+  track's album name are unchanged
+- web: an album tile in a compilation's Albums row opens the album's own
+  page, /releases/{id}/discs/{disc}: its cover, name, artist and year,
+  "From" the compilation, Play, Shuffle and Add to queue, and its tracks
+  ("Disc 1 of 2" headings when it spans several)
+- web: a compilation's disc headings are quieter, as in the apps. Album
+  discs have no buttons; Play disc is only on a disc outside every album.
+  A disc titled with its album's name, or untitled, says the album in its
+  heading ("Disc 1: Eagles · 1972", "Disc 7: Long Road out of Eden CD1 ·
+  disc 1 of 2"); a differently titled disc keeps the album's line under it
+
 ## 0.34.0
 
 - music: compilations unpack into albums. Sync checks each multi-disc
