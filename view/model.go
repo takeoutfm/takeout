@@ -287,17 +287,18 @@ type RadioShow struct {
 
 // RadioTrack is a scheduled track. ID is the track row.
 type RadioTrack struct {
-	Start    time.Time
-	End      time.Time
-	Title    string
-	Artist   string
-	Release  string `json:",omitempty"`
-	Image    string `json:",omitempty"`
-	Location string
-	ETag     string `json:",omitempty"`
-	Size     int64  `json:",omitempty"`
-	ID       uint
-	Show     string `json:",omitempty"` // the show it's part of, if any
+	Start      time.Time
+	End        time.Time
+	Title      string
+	Artist     string
+	Release    string `json:",omitempty"`
+	Image      string `json:",omitempty"`
+	Background string `json:",omitempty"` // the artist's background
+	Location   string
+	ETag       string `json:",omitempty"`
+	Size       int64  `json:",omitempty"`
+	ID         uint
+	Show       string `json:",omitempty"` // the show it's part of, if any
 }
 
 type Movie struct {

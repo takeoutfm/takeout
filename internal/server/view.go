@@ -549,17 +549,18 @@ func RadioScheduleView(ctx Context, now, start, end time.Time, only uint) *Radio
 				tracks[rt.RID] = t
 			}
 			station.Tracks = append(station.Tracks, RadioTrack{
-				Start:    rt.Start.UTC(),
-				End:      rt.End.UTC(),
-				Title:    t.Title,
-				Artist:   t.PreferredArtist(),
-				Release:  t.ReleaseTitle,
-				Image:    ctx.TrackImage(t),
-				Location: ctx.LocateTrack(t),
-				ETag:     t.ETag,
-				Size:     t.Size,
-				ID:       t.ID,
-				Show:     rt.Show,
+				Start:      rt.Start.UTC(),
+				End:        rt.End.UTC(),
+				Title:      t.Title,
+				Artist:     t.PreferredArtist(),
+				Release:    t.ReleaseTitle,
+				Image:      ctx.TrackImage(t),
+				Background: ctx.TrackBackground(t),
+				Location:   ctx.LocateTrack(t),
+				ETag:       t.ETag,
+				Size:       t.Size,
+				ID:         t.ID,
+				Show:       rt.Show,
 			})
 			if rt.Show != "" && !slices.ContainsFunc(station.Shows,
 				func(s RadioShow) bool { return s.Name == rt.Show }) {
