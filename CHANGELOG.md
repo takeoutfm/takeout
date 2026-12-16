@@ -1,3 +1,10 @@
+## 0.34.2
+
+- radio: each track in a station's schedule (GET /api/radio/schedule and
+  GET /api/radio/{id}/schedule) carries its artist's Background, beside
+  its Image, so the apps can show the artist behind the track that's on
+  the air
+
 ## 0.34.1
 
 - playlists: a compilation's tracks show their album's cover. In the
